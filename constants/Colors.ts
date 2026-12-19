@@ -1,0 +1,45 @@
+export const Colors = {
+  primary: "#f97316",
+  primaryDark: "#ea580c",
+  primaryLight: "#fff7ed",
+  primaryBorder: "#fed7aa",
+  background: "#fff7ed",
+  white: "#ffffff",
+  black: "#111827",
+  gray: {
+    50: "#f9fafb",
+    100: "#f3f4f6",
+    200: "#e5e7eb",
+    300: "#d1d5db",
+    400: "#9ca3af",
+    500: "#6b7280",
+    600: "#4b5563",
+    700: "#374151",
+    800: "#1f2937",
+  },
+  success: "#16a34a",
+  successLight: "#dcfce7",
+  danger: "#dc2626",
+  dangerLight: "#fef2f2",
+  warning: "#d97706",
+  warningLight: "#fffbeb",
+  info: "#2563eb",
+  infoLight: "#eff6ff",
+}
+
+export default {
+  light: {
+    text: "#000",
+    background: "#fff",
+    tint: "#f97316",
+    tabIconDefault: "#9ca3af",
+    tabIconSelected: "#f97316",
+  },
+  dark: {
+    text: "#fff",
+    background: "#000",
+    tint: "#f97316",
+    tabIconDefault: "#9ca3af",
+    tabIconSelected: "#f97316",
+  },
+}

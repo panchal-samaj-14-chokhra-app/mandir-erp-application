@@ -1,7 +1,7 @@
 import { useState } from "react"
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView,
-  Platform, ActivityIndicator, Image, ScrollView,
+  Platform, ActivityIndicator, ScrollView,
 } from "react-native"
 import { router } from "expo-router"
 import { useAuth } from "@/lib/auth"
@@ -14,6 +14,7 @@ export default function LoginScreen() {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [loading, setLoading] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
 
   if (isLoggedIn) {
     router.replace("/(tabs)")
@@ -21,8 +22,12 @@ export default function LoginScreen() {
   }
 
   const handleLogin = async () => {
-    if (!email.trim() || !password) {
-      Toast.show({ type: "error", text1: "ईमेल और पासवर्ड दोनों आवश्यक हैं" })
+    if (!email.trim()) {
+      Toast.show({ type: "error", text1: "ईमेल आवश्यक है" })
+      return
+    }
+    if (!password) {
+      Toast.show({ type: "error", text1: "पासवर्ड आवश्यक है" })
       return
     }
     setLoading(true)
@@ -30,8 +35,15 @@ export default function LoginScreen() {
       await login(email.trim(), password)
       router.replace("/(tabs)")
     } catch (err: any) {
-      const msg = err?.response?.data?.message || err?.message || "लॉगिन में त्रुटि हुई"
-      Toast.show({ type: "error", text1: "लॉगिन विफल", text2: msg })
+      const status = err?.response?.status
+      const msg = err?.response?.data?.message || err?.response?.data?.error || err?.message || "लॉगिन में त्रुटि हुई"
+      if (status === 429) {
+        Toast.show({ type: "error", text1: "बहुत अधिक प्रयास", text2: "कृपया कुछ देर बाद प्रयास करें" })
+      } else if (status === 401 || status === 400) {
+        Toast.show({ type: "error", text1: "लॉगिन विफल", text2: msg })
+      } else {
+        Toast.show({ type: "error", text1: "कनेक्शन त्रुटि", text2: "सर्वर से जुड़ नहीं पा रहे" })
+      }
     } finally {
       setLoading(false)
     }
@@ -65,20 +77,33 @@ export default function LoginScreen() {
             keyboardType="email-address"
             autoCapitalize="none"
             autoCorrect={false}
+            autoComplete="email"
             value={email}
             onChangeText={setEmail}
+            editable={!loading}
           />
 
           <Text style={styles.label}>पासवर्ड</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="••••••••"
-            placeholderTextColor={Colors.gray[400]}
-            secureTextEntry
-            value={password}
-            onChangeText={setPassword}
-            onSubmitEditing={handleLogin}
-          />
+          <View style={styles.passwordRow}>
+            <TextInput
+              style={styles.passwordInput}
+              placeholder="••••••••"
+              placeholderTextColor={Colors.gray[400]}
+              secureTextEntry={!showPassword}
+              value={password}
+              onChangeText={setPassword}
+              onSubmitEditing={handleLogin}
+              editable={!loading}
+              autoComplete="password"
+            />
+            <TouchableOpacity
+              style={styles.eyeButton}
+              onPress={() => setShowPassword(!showPassword)}
+              activeOpacity={0.6}
+            >
+              <Text style={styles.eyeText}>{showPassword ? "छुपाएं" : "दिखाएं"}</Text>
+            </TouchableOpacity>
+          </View>
 
           <TouchableOpacity
             style={[styles.button, loading && styles.buttonDisabled]}
@@ -93,6 +118,8 @@ export default function LoginScreen() {
             )}
           </TouchableOpacity>
         </View>
+
+        <Text style={styles.footer}>केवल अधिकृत प्रशासकों के लिए</Text>
       </ScrollView>
     </KeyboardAvoidingView>
   )
@@ -123,6 +150,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16, paddingVertical: 14, fontSize: 16,
     backgroundColor: Colors.gray[50], color: Colors.black,
   },
+  passwordRow: {
+    flexDirection: "row", alignItems: "center",
+    borderWidth: 1.5, borderColor: Colors.gray[200], borderRadius: 12,
+    backgroundColor: Colors.gray[50],
+  },
+  passwordInput: {
+    flex: 1, paddingHorizontal: 16, paddingVertical: 14,
+    fontSize: 16, color: Colors.black,
+  },
+  eyeButton: { paddingHorizontal: 14, paddingVertical: 14 },
+  eyeText: { fontSize: 13, fontWeight: "600", color: Colors.primary },
   button: {
     backgroundColor: Colors.primary, borderRadius: 12,
     paddingVertical: 16, alignItems: "center", marginTop: 24,
@@ -131,4 +169,5 @@ const styles = StyleSheet.create({
   },
   buttonDisabled: { opacity: 0.7 },
   buttonText: { color: Colors.white, fontSize: 18, fontWeight: "700" },
+  footer: { textAlign: "center", color: Colors.gray[400], fontSize: 12, marginTop: 24 },
 })

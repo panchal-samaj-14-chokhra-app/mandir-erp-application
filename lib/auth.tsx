@@ -8,6 +8,7 @@ type User = {
   role: string
   email: string
   fullName?: string
+  choklaId?: string
 }
 
 type AuthState = {
@@ -26,6 +27,12 @@ const AuthContext = createContext<AuthState>({
   logout: async () => {},
 })
 
+async function clearTokens() {
+  await SecureStore.deleteItemAsync("accessToken")
+  await SecureStore.deleteItemAsync("refreshToken")
+  await SecureStore.deleteItemAsync("userData")
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -35,13 +42,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const token = await SecureStore.getItemAsync("accessToken")
       const userData = await SecureStore.getItemAsync("userData")
       if (token && userData) {
-        setUser(JSON.parse(userData))
+        const parsed = JSON.parse(userData) as User
+        setUser(parsed)
+
+        // Verify token is still valid
+        try {
+          const { data } = await axios.get(`${API_BASE_URL}/auth/me`, {
+            headers: { Authorization: `Bearer ${token}` },
+          })
+          if (data.valid) {
+            setUser((prev) => prev ? { ...prev, role: data.role } : prev)
+          } else {
+            await clearTokens()
+            setUser(null)
+          }
+        } catch {
+          // Token expired — try refresh
+          const refreshToken = await SecureStore.getItemAsync("refreshToken")
+          if (refreshToken) {
+            try {
+              const { data } = await axios.post(`${API_BASE_URL}/auth/refresh`, { refreshToken })
+              await SecureStore.setItemAsync("accessToken", data.accessToken)
+              await SecureStore.setItemAsync("refreshToken", data.refreshToken)
+            } catch {
+              await clearTokens()
+              setUser(null)
+            }
+          } else {
+            await clearTokens()
+            setUser(null)
+          }
+        }
       }
     } catch {
-      // corrupted storage — clear it
-      await SecureStore.deleteItemAsync("accessToken")
-      await SecureStore.deleteItemAsync("refreshToken")
-      await SecureStore.deleteItemAsync("userData")
+      await clearTokens()
     } finally {
       setIsLoading(false)
     }
@@ -57,6 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       userId: data.userId,
       role: data.role,
       email: data.email,
+      choklaId: data.choklaId,
     }
     await SecureStore.setItemAsync("accessToken", data.accessToken)
     await SecureStore.setItemAsync("refreshToken", data.refreshToken)
@@ -68,12 +103,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const refreshToken = await SecureStore.getItemAsync("refreshToken")
       if (refreshToken) {
-        await axios.post(`${API_BASE_URL}/auth/logout`, { refreshToken }).catch(() => {})
+        const token = await SecureStore.getItemAsync("accessToken")
+        await axios.post(`${API_BASE_URL}/auth/logout`, { refreshToken }, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        }).catch(() => {})
       }
     } finally {
-      await SecureStore.deleteItemAsync("accessToken")
-      await SecureStore.deleteItemAsync("refreshToken")
-      await SecureStore.deleteItemAsync("userData")
+      await clearTokens()
       setUser(null)
     }
   }, [])

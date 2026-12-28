@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, ScrollView, RefreshControl, Dimensions, TouchableOpacity } from "react-native"
+import { View, Text, StyleSheet, ScrollView, RefreshControl, Dimensions, TouchableOpacity, StatusBar } from "react-native"
 import { useState, useCallback } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { LinearGradient } from "expo-linear-gradient"
@@ -167,7 +167,7 @@ export default function DashboardScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
-  greeting: { padding: 24, paddingTop: 16, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  greeting: { padding: 24, paddingTop: (StatusBar.currentHeight || 44) + 6, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   greetingText: { fontSize: 26, fontWeight: "800", color: Colors.white },
   roleText: { fontSize: 14, color: "rgba(255,255,255,0.8)", marginTop: 4 },
   sectionTitle: { fontSize: 17, fontWeight: "700", color: Colors.black, marginHorizontal: 16, marginTop: 24, marginBottom: 12 },

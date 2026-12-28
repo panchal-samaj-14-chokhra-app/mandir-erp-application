@@ -1,7 +1,8 @@
 import { useState, useCallback, useRef, useMemo } from "react"
 import {
   View, Text, StyleSheet, ScrollView, RefreshControl, TouchableOpacity,
-  TextInput, ActivityIndicator, Dimensions, KeyboardAvoidingView, Platform,
+  TextInput, ActivityIndicator, Dimensions, KeyboardAvoidingView, Platform, StatusBar,
+  type ScrollViewInstance,
 } from "react-native"
 import { LinearGradient } from "expo-linear-gradient"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
@@ -9,6 +10,7 @@ import api from "@/lib/api"
 import { Colors } from "@/constants/Colors"
 import Toast from "react-native-toast-message"
 import { useMode } from "@/lib/mode"
+import { router } from "expo-router"
 
 const { width } = Dimensions.get("window")
 const CARD_W = (width - 40 - 10) / 2
@@ -101,7 +103,7 @@ export default function SevaCounterScreen() {
   const [lookingUp, setLookingUp] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [search, setSearch] = useState("")
-  const scrollRef = useRef<ScrollView>(null)
+  const scrollRef = useRef<ScrollViewInstance>(null)
 
   const { data: services, isLoading, refetch } = useQuery({
     queryKey: ["seva-services"],
@@ -247,7 +249,7 @@ export default function SevaCounterScreen() {
                   subtitle="प्रतिदिन 2 स्लॉट — प्रातः दर्शन और मध्यान्तर"
                   price={2100}
                   colors={["#f97316", "#f59e0b"]}
-                  onPress={() => Toast.show({ type: "info", text1: "श्रृंगार बुकिंग जल्द आ रही है", topOffset: 60 })}
+                  onPress={() => router.push("/shringar")}
                 />
               )}
               {vastuMatch && (
@@ -255,7 +257,7 @@ export default function SevaCounterScreen() {
                   icon="🎁" title="वस्तु दान"
                   subtitle="वस्तुओं का दान दर्ज करें"
                   colors={["#10b981", "#14b8a6"]}
-                  onPress={() => Toast.show({ type: "info", text1: "वस्तु दान जल्द आ रहा है", topOffset: 60 })}
+                  onPress={() => Toast.show({ type: "info", text1: "वस्तु दान जल्द आ रहा है", topOffset: 60 })} // TODO: navigate when vastu-daan screen is built
                 />
               )}
               {nakadMatch && (
@@ -263,7 +265,7 @@ export default function SevaCounterScreen() {
                   icon="💵" title="नकद दान"
                   subtitle="नकद / UPI / POS दान दर्ज करें"
                   colors={["#3b82f6", "#6366f1"]}
-                  onPress={() => Toast.show({ type: "info", text1: "नकद दान जल्द आ रहा है", topOffset: 60 })}
+                  onPress={() => router.push("/cash-daan")}
                 />
               )}
 
@@ -562,7 +564,7 @@ const s = StyleSheet.create({
   // ── Header ──
   header: {
     flexDirection: "row", alignItems: "center", justifyContent: "space-between",
-    paddingHorizontal: 16, paddingTop: 10, paddingBottom: 14,
+    paddingHorizontal: 16, paddingTop: (StatusBar.currentHeight || 44) + 6, paddingBottom: 14,
   },
   headerTitle: { fontSize: 17, fontWeight: "800", color: Colors.white, flex: 1 },
   switchPill: { backgroundColor: "rgba(255,255,255,0.2)", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },

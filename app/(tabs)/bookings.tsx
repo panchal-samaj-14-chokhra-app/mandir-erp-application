@@ -1,7 +1,7 @@
 import { useState, useCallback, useMemo } from "react"
 import {
   View, Text, StyleSheet, ScrollView, RefreshControl, TouchableOpacity,
-  TextInput, ActivityIndicator, FlatList, Dimensions,
+  TextInput, ActivityIndicator, FlatList, Dimensions, StatusBar,
 } from "react-native"
 import { LinearGradient } from "expo-linear-gradient"
 import { useInfiniteQuery } from "@tanstack/react-query"
@@ -50,8 +50,8 @@ const TABS: { key: TabKey; label: string; icon: string; accent: string }[] = [
 const TAB_API: Record<TabKey, string> = {
   seva: "/seva-counter/bookings",
   shringar: "/shringar/admin/bookings",
-  cash: "/cash-donations",
-  vastu: "/donations",
+  cash: "/cash-donation/list",
+  vastu: "/physical-donation/list",
 }
 
 function fmtDate(d: string | undefined | null) {
@@ -314,7 +314,7 @@ export default function BookingsScreen() {
           onEndReachedThreshold={0.5}
           ListFooterComponent={isFetchingNextPage ? (
             <View style={{ paddingVertical: 16 }}><ActivityIndicator color={Colors.primary} /></View>
-          ) : null}
+          ) : undefined}
         />
       )}
     </View>
@@ -326,7 +326,7 @@ const st = StyleSheet.create({
 
   header: {
     flexDirection: "row", alignItems: "center", justifyContent: "space-between",
-    paddingHorizontal: 16, paddingTop: 10, paddingBottom: 14,
+    paddingHorizontal: 16, paddingTop: (StatusBar.currentHeight || 44) + 6, paddingBottom: 14,
   },
   headerTitle: { fontSize: 17, fontWeight: "800", color: Colors.white },
 

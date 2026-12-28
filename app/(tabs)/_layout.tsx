@@ -4,7 +4,7 @@ import { useMode } from "@/lib/mode"
 import { ActivityIndicator, View, Platform, Text, TouchableOpacity } from "react-native"
 import { Colors } from "@/constants/Colors"
 
-function TabIcon({ label, color }: { label: string; color: string }) {
+function TabIcon({ label, color }: { label: string; color: any }) {
   return <Text style={{ fontSize: 20, color }}>{label}</Text>
 }
 
@@ -70,7 +70,7 @@ export default function TabLayout() {
         options={{
           title: "डैशबोर्ड",
           tabBarIcon: ({ color }) => <TabIcon label="📊" color={color} />,
-          href: isSeva ? "/dashboard" : null,
+          href: isSeva ? "/dashboard" as any : null,
         }}
       />
       <Tabs.Screen
@@ -78,7 +78,7 @@ export default function TabLayout() {
         options={{
           title: "खर्च प्रबंधन",
           tabBarIcon: ({ color }) => <TabIcon label="💸" color={color} />,
-          href: isSeva ? "/expense" : null,
+          href: isSeva ? "/expense" as any : null,
         }}
       />
 
@@ -88,7 +88,7 @@ export default function TabLayout() {
         options={{
           title: "मंदिर ERP",
           tabBarIcon: ({ color }) => <TabIcon label="🏛" color={color} />,
-          href: !isSeva ? "/more" : null,
+          href: !isSeva ? "/more" as any : null,
         }}
       />
 

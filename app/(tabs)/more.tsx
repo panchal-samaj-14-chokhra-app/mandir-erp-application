@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Dimensions, Alert } from "react-native"
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Dimensions, Alert, StatusBar } from "react-native"
 import { LinearGradient } from "expo-linear-gradient"
 import { Colors } from "@/constants/Colors"
 import { useMode } from "@/lib/mode"
@@ -212,7 +212,7 @@ export default function ERPScreen() {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: "#F8FAFC" },
 
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16 },
+  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingTop: (StatusBar.currentHeight || 44) + 6, paddingBottom: 16 },
   headerTitle: { fontSize: 18, fontWeight: "800", color: "#fff" },
   headerSub: { fontSize: 11, color: "rgba(255,255,255,0.6)", marginTop: 2 },
   switchBtn: { backgroundColor: Colors.primary, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10 },

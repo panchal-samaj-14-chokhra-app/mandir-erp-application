@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet } from "react-native"
+import { View, Text, StyleSheet, StatusBar } from "react-native"
 import { LinearGradient } from "expo-linear-gradient"
 import { Colors } from "@/constants/Colors"
 
@@ -20,7 +20,7 @@ export default function ExpenseScreen() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: "#FAFAFA" },
-  header: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 14, alignItems: "center" },
+  header: { paddingHorizontal: 16, paddingTop: (StatusBar.currentHeight || 44) + 6, paddingBottom: 14, alignItems: "center" },
   headerTitle: { fontSize: 17, fontWeight: "800", color: Colors.white },
   body: { flex: 1, justifyContent: "center", alignItems: "center", padding: 32 },
   iconWrap: { width: 80, height: 80, borderRadius: 24, backgroundColor: "#FFF3E0", alignItems: "center", justifyContent: "center", marginBottom: 16 },

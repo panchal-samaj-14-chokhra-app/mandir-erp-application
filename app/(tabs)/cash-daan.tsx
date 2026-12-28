@@ -1,7 +1,8 @@
 import { useState, useRef } from "react"
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  TextInput, ActivityIndicator, Dimensions, KeyboardAvoidingView, Platform,
+  TextInput, ActivityIndicator, Dimensions, KeyboardAvoidingView, Platform, StatusBar,
+  type ScrollViewInstance,
 } from "react-native"
 import { LinearGradient } from "expo-linear-gradient"
 import { useMutation } from "@tanstack/react-query"
@@ -49,7 +50,7 @@ const NOTE_DENOMS = [500, 200, 100, 50, 20, 10]
 const COIN_DENOMS = [20, 10, 5, 2, 1]
 
 export default function CashDaanScreen() {
-  const scrollRef = useRef<ScrollView>(null)
+  const scrollRef = useRef<ScrollViewInstance>(null)
   const [step, setStep] = useState<Step>("DONOR")
 
   const [donorName, setDonorName] = useState("")
@@ -71,7 +72,7 @@ export default function CashDaanScreen() {
 
   const createDonation = useMutation({
     mutationFn: async (payload: any) => {
-      const res = await api.post("/cash-donations", payload)
+      const res = await api.post("/cash-donation", payload)
       return res.data.data as DonationResult
     },
   })
@@ -593,7 +594,7 @@ const s = StyleSheet.create({
 
   header: {
     flexDirection: "row", alignItems: "center", justifyContent: "space-between",
-    paddingHorizontal: 16, paddingTop: 10, paddingBottom: 14,
+    paddingHorizontal: 16, paddingTop: (StatusBar.currentHeight || 44) + 6, paddingBottom: 14,
   },
   headerTitle: { fontSize: 17, fontWeight: "800", color: Colors.white },
 

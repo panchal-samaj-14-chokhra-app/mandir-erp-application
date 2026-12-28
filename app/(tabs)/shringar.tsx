@@ -1,13 +1,15 @@
-import { useState, useMemo, useCallback } from "react"
+import { useState, useMemo, useCallback, useRef } from "react"
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput,
   ActivityIndicator, Dimensions, FlatList, RefreshControl, Modal, StatusBar,
+  KeyboardAvoidingView, Platform,
 } from "react-native"
 import { router } from "expo-router"
 import { LinearGradient } from "expo-linear-gradient"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import api from "@/lib/api"
 import { Colors } from "@/constants/Colors"
+import Toast from "react-native-toast-message"
 
 const { width } = Dimensions.get("window")
 const CELL_SIZE = (width - 32 - 12) / 7
@@ -84,6 +86,7 @@ export default function ShringarScreen() {
   const [search, setSearch] = useState("")
   const [selectedDate, setSelectedDate] = useState("")
   const [refreshing, setRefreshing] = useState(false)
+  const [showBooking, setShowBooking] = useState(false)
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["shringar-admin-bookings"],
@@ -439,6 +442,25 @@ export default function ShringarScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* FAB — New Booking */}
+      <TouchableOpacity
+        style={st.fab}
+        activeOpacity={0.85}
+        onPress={() => setShowBooking(true)}
+      >
+        <LinearGradient colors={[Colors.gradient.start, Colors.gradient.end]} style={st.fabGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
+          <Text style={st.fabText}>+ नई बुकिंग</Text>
+        </LinearGradient>
+      </TouchableOpacity>
+
+      {/* Booking Wizard Modal */}
+      <Modal visible={showBooking} animationType="slide" onRequestClose={() => setShowBooking(false)}>
+        <BookingWizard
+          onClose={() => setShowBooking(false)}
+          onSuccess={() => { setShowBooking(false); refetch() }}
+        />
+      </Modal>
     </View>
   )
 }
@@ -484,6 +506,504 @@ function BookingCard({ item }: { item: Booking }) {
     </View>
   )
 }
+
+// ════════════════════════════════════════════
+//   BOOKING WIZARD (Full-screen modal)
+// ════════════════════════════════════════════
+
+type SlotKey = "pratah" | "madhyantar"
+type ShringarTypeInfo = { label: string; amount: number }
+type ShringarInfo = {
+  data: { from: string; to: string; booked: Record<string, string[]> }
+  slots: SlotKey[]
+  slotLabels: Record<string, string>
+  amount: number
+  shringarTypes: Record<string, ShringarTypeInfo>
+}
+
+type WizardStep = "SELECT_DATE" | "SELECT_SLOT" | "SELECT_TYPE" | "DEVOTEE" | "PAYMENT" | "CONFIRMATION"
+
+const SLOT_INFO: Record<SlotKey, { label: string; icon: string; time: string }> = {
+  pratah: { label: "प्रातः दर्शन श्रृंगार", icon: "🌅", time: "सुबह" },
+  madhyantar: { label: "मध्यान्तर श्रृंगार", icon: "🌇", time: "दोपहर" },
+}
+const PAYMENT_METHODS = [
+  { key: "CASH", label: "नकद", icon: "💵" },
+  { key: "UPI", label: "UPI", icon: "📱" },
+  { key: "POS_CARD", label: "POS कार्ड", icon: "💳" },
+  { key: "CHEQUE", label: "चेक", icon: "📄" },
+  { key: "DD", label: "डिमांड ड्राफ्ट", icon: "🏛️" },
+  { key: "OTHER", label: "अन्य", icon: "⋯" },
+]
+
+function BookingWizard({ onClose, onSuccess }: { onClose: () => void; onSuccess: () => void }) {
+  const queryClient = useQueryClient()
+  const scrollRef = useRef<any>(null)
+
+  const [step, setStep] = useState<WizardStep>("SELECT_DATE")
+  const [monthIdx, setMonthIdx] = useState(0)
+  const [selectedDate, setSelectedDate] = useState("")
+  const [selectedSlot, setSelectedSlot] = useState("")
+  const [shringarType, setShringarType] = useState("")
+  const [name, setName] = useState("")
+  const [phone, setPhone] = useState("")
+  const [email, setEmail] = useState("")
+  const [paymentMethod, setPaymentMethod] = useState("")
+  const [paymentStatus, setPaymentStatus] = useState("")
+  const [transactionRef, setTransactionRef] = useState("")
+
+  const { data: info, isLoading, isError, refetch } = useQuery({
+    queryKey: ["shringar-availability"],
+    queryFn: async () => {
+      const res = await api.get("/shringar/counter/availability")
+      return res.data as ShringarInfo
+    },
+  })
+
+  const createBooking = useMutation({
+    mutationFn: async (payload: any) => {
+      const res = await api.post("/shringar/counter/book", payload)
+      return res.data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["shringar-availability"] })
+      queryClient.invalidateQueries({ queryKey: ["shringar-admin-bookings"] })
+    },
+  })
+
+  const shringarTypes = info?.shringarTypes || {
+    with_sadi: { label: "साड़ी सहित श्रृंगार", amount: 2100 },
+    without_sadi: { label: "निजी साड़ी श्रृंगार", amount: 1100 },
+  }
+  const slotLabels = info?.slotLabels || { pratah: "प्रातः दर्शन श्रृंगार", madhyantar: "मध्यान्तर श्रृंगार" }
+  const amount = shringarType && shringarTypes[shringarType] ? shringarTypes[shringarType].amount : (info?.amount || 2100)
+
+  const months = useMemo(() => {
+    if (!info?.data) return []
+    const [y, m] = parts(info.data.from)
+    return Array.from({ length: 6 }, (_, i) => {
+      const d = new Date(Date.UTC(y, m - 1 + i, 1))
+      return { y: d.getUTCFullYear(), m: d.getUTCMonth() }
+    })
+  }, [info?.data])
+
+  const freeSlots = useCallback((date: string): SlotKey[] => {
+    if (!info?.data || date <= info.data.from || date > info.data.to) return []
+    const taken = info.data.booked[date] || []
+    return (["pratah", "madhyantar"] as SlotKey[]).filter(s => !taken.includes(s))
+  }, [info?.data])
+
+  const goTo = (s: WizardStep) => { setStep(s); scrollRef.current?.scrollTo({ y: 0, animated: true }) }
+
+  const handleDateClick = (date: string) => {
+    const free = freeSlots(date)
+    if (free.length === 0) return
+    setSelectedDate(date)
+    goTo("SELECT_SLOT")
+  }
+
+  const handleSlotSelect = (slot: SlotKey) => {
+    setSelectedSlot(slot)
+    goTo("SELECT_TYPE")
+  }
+
+  const handleDevoteeSubmit = () => {
+    if (!name.trim() || name.trim().length < 2) {
+      Toast.show({ type: "error", text1: "भक्त का नाम दें", topOffset: 60 }); return
+    }
+    const cleanPhone = phone.replace(/\D/g, "")
+    if (cleanPhone.length !== 10) {
+      Toast.show({ type: "error", text1: "10 अंकों का मोबाइल नंबर दें", topOffset: 60 }); return
+    }
+    goTo("PAYMENT")
+  }
+
+  const handlePaymentSubmit = async () => {
+    if (!paymentMethod) {
+      Toast.show({ type: "error", text1: "भुगतान का तरीका चुनें", topOffset: 60 }); return
+    }
+    try {
+      await createBooking.mutateAsync({
+        date: selectedDate,
+        slot: selectedSlot,
+        name: name.trim(),
+        phone: phone.replace(/\D/g, ""),
+        email: email.trim() || undefined,
+        paymentMethod,
+        paymentStatus: paymentStatus || "PENDING",
+        transactionRef: transactionRef || undefined,
+        shringarType: shringarType || undefined,
+      })
+      goTo("CONFIRMATION")
+      Toast.show({ type: "success", text1: "श्रृंगार बुकिंग सफल!", topOffset: 60 })
+    } catch (err: any) {
+      Toast.show({ type: "error", text1: "बुकिंग विफल", text2: err?.response?.data?.message || err?.message, topOffset: 60 })
+    }
+  }
+
+  const WizHeader = () => (
+    <LinearGradient colors={[Colors.gradient.start, Colors.gradient.end]} style={st.header} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
+      <TouchableOpacity onPress={onClose}>
+        <Text style={{ fontSize: 14, color: Colors.white, fontWeight: "700" }}>✕ बंद</Text>
+      </TouchableOpacity>
+      <Text style={st.headerTitle}>नई श्रृंगार बुकिंग</Text>
+      <View style={{ width: 50 }} />
+    </LinearGradient>
+  )
+
+  const BottomButtons = ({ onBack, onNext, nextLabel, disabled, loading }: {
+    onBack: () => void; onNext: () => void; nextLabel: string; disabled?: boolean; loading?: boolean
+  }) => (
+    <View style={wz.bottomBar}>
+      <TouchableOpacity style={wz.backBtn} onPress={onBack}>
+        <Text style={wz.backBtnText}>← पीछे</Text>
+      </TouchableOpacity>
+      <TouchableOpacity
+        activeOpacity={0.85} style={[{ flex: 1 }, disabled && { opacity: 0.5 }]}
+        onPress={onNext} disabled={disabled}
+      >
+        <LinearGradient colors={[Colors.gradient.start, Colors.gradient.end]} style={wz.forwardBtn} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
+          {loading ? <ActivityIndicator color="#fff" /> : <Text style={wz.forwardBtnText}>{nextLabel}</Text>}
+        </LinearGradient>
+      </TouchableOpacity>
+    </View>
+  )
+
+  if (isLoading) {
+    return (
+      <View style={st.root}>
+        <WizHeader />
+        <View style={st.centerBox}><ActivityIndicator size="large" color={Colors.primary} /><Text style={st.loadingText}>कैलेंडर लोड हो रहा है…</Text></View>
+      </View>
+    )
+  }
+  if (isError || !info?.data) {
+    return (
+      <View style={st.root}>
+        <WizHeader />
+        <View style={st.centerBox}>
+          <Text style={st.errorText}>डेटा लोड नहीं हुआ</Text>
+          <TouchableOpacity style={st.retryBtn} onPress={() => refetch()}><Text style={st.retryBtnText}>पुनः प्रयास</Text></TouchableOpacity>
+        </View>
+      </View>
+    )
+  }
+
+  // ── STEP 1: Calendar ──
+  if (step === "SELECT_DATE") {
+    if (months.length === 0) {
+      return <View style={st.root}><WizHeader /><View style={st.centerBox}><Text style={{ color: Colors.gray[400] }}>कोई तिथि उपलब्ध नहीं</Text></View></View>
+    }
+    const cur = months[monthIdx]
+    const firstWd = new Date(Date.UTC(cur.y, cur.m, 1)).getUTCDay()
+    const daysInMonth = new Date(Date.UTC(cur.y, cur.m + 1, 0)).getUTCDate()
+    const blanksArr = Array.from({ length: firstWd }, () => null)
+    const daysArr = Array.from({ length: daysInMonth }, (_, i) => i + 1)
+
+    return (
+      <View style={st.root}>
+        <WizHeader />
+        <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 20 }}>
+          <View style={wz.titleRow}>
+            <Text style={{ fontSize: 20 }}>📅</Text>
+            <Text style={wz.titleText}>तिथि चुनें</Text>
+            <View style={wz.priceBadge}>
+              <Text style={wz.priceBadgeText}>{fmt(shringarTypes.without_sadi?.amount || 1100)} — {fmt(shringarTypes.with_sadi?.amount || 2100)}</Text>
+            </View>
+          </View>
+
+          <View style={st.monthHeader}>
+            <TouchableOpacity onPress={() => setMonthIdx(i => Math.max(0, i - 1))} disabled={monthIdx === 0} style={st.monthArrow}>
+              <Text style={[st.monthArrowText, monthIdx === 0 && { opacity: 0.3 }]}>◀</Text>
+            </TouchableOpacity>
+            <Text style={st.monthTitle}>{MONTHS[cur.m]} {cur.y}</Text>
+            <TouchableOpacity onPress={() => setMonthIdx(i => Math.min(months.length - 1, i + 1))} disabled={monthIdx === months.length - 1} style={st.monthArrow}>
+              <Text style={[st.monthArrowText, monthIdx === months.length - 1 && { opacity: 0.3 }]}>▶</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={st.weekRow}>
+            {WEEKDAYS.map(w => <Text key={w} style={st.weekCell}>{w}</Text>)}
+          </View>
+          <View style={st.dateGrid}>
+            {blanksArr.map((_, i) => <View key={`b${i}`} style={st.dateCell} />)}
+            {daysArr.map(d => {
+              const date = ymd(cur.y, cur.m, d)
+              const free = freeSlots(date)
+              const anyFree = free.length > 0
+              const bothFree = free.length === 2
+              const past = date <= (info.data.from || "")
+              return (
+                <TouchableOpacity
+                  key={date}
+                  style={[st.dateCell, anyFree ? (bothFree ? st.dateConfirmed : st.datePending) : (past ? st.datePast : st.dateBlocked)]}
+                  disabled={!anyFree}
+                  onPress={() => handleDateClick(date)}
+                  activeOpacity={0.7}
+                >
+                  <Text style={[st.dateCellText, anyFree ? (bothFree ? st.dateConfirmedText : st.datePendingText) : (past ? st.datePastText : st.dateBlockedText)]}>{d}</Text>
+                  {anyFree && (
+                    <View style={{ flexDirection: "row", gap: 2, position: "absolute", bottom: 3 }}>
+                      <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: "#22c55e" }} />
+                      <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: bothFree ? "#22c55e" : "#f87171" }} />
+                    </View>
+                  )}
+                </TouchableOpacity>
+              )
+            })}
+          </View>
+          <Text style={{ textAlign: "center", fontSize: 12, color: Colors.gray[500], marginTop: 12 }}>
+            प्रतिदिन 2 स्लॉट — प्रातः दर्शन और मध्यान्तर श्रृंगार
+          </Text>
+        </ScrollView>
+      </View>
+    )
+  }
+
+  // ── STEP 2: Slot ──
+  if (step === "SELECT_SLOT") {
+    const free = freeSlots(selectedDate)
+    return (
+      <View style={st.root}>
+        <WizHeader />
+        <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ padding: 16 }}>
+          <View style={wz.infoCard}>
+            <Text style={{ fontSize: 16 }}>📅</Text>
+            <Text style={wz.infoText}>{longLabel(selectedDate)}</Text>
+          </View>
+          <Text style={wz.subtitle}>उपलब्ध स्लॉट:</Text>
+          {(["pratah", "madhyantar"] as SlotKey[]).map(slot => {
+            const isFree = free.includes(slot)
+            const si = SLOT_INFO[slot]
+            return (
+              <TouchableOpacity key={slot} disabled={!isFree} style={[wz.optionCard, !isFree && { opacity: 0.4 }]} onPress={() => handleSlotSelect(slot)} activeOpacity={0.7}>
+                <View style={[wz.optionIcon, { backgroundColor: isFree ? Colors.primary : Colors.gray[200] }]}>
+                  <Text style={{ fontSize: 22 }}>{si.icon}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={wz.optionLabel}>{si.label}</Text>
+                  <Text style={wz.optionSub}>{isFree ? `${si.time} — उपलब्ध ✓` : "बुक हो चुका है ✗"}</Text>
+                </View>
+              </TouchableOpacity>
+            )
+          })}
+          <TouchableOpacity style={wz.backBtnFull} onPress={() => { setSelectedDate(""); goTo("SELECT_DATE") }}>
+            <Text style={wz.backBtnFullText}>← कैलेंडर पर वापस</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </View>
+    )
+  }
+
+  // ── STEP 3: Type ──
+  if (step === "SELECT_TYPE") {
+    return (
+      <View style={st.root}>
+        <WizHeader />
+        <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ padding: 16 }}>
+          <View style={wz.infoCard}>
+            <Text style={{ fontSize: 16 }}>📅</Text>
+            <Text style={wz.infoText}>{longLabel(selectedDate)}</Text>
+            <Text style={{ color: Colors.primary, marginHorizontal: 4 }}>·</Text>
+            <Text style={wz.infoText}>{slotLabels[selectedSlot]}</Text>
+          </View>
+          <Text style={wz.subtitle}>साड़ी का विकल्प चुनें:</Text>
+          {Object.entries(shringarTypes).map(([key, typeInfo]) => {
+            const isWithSadi = key === "with_sadi"
+            return (
+              <TouchableOpacity key={key} style={wz.optionCard} onPress={() => { setShringarType(key); goTo("DEVOTEE") }} activeOpacity={0.7}>
+                <View style={[wz.optionIcon, { backgroundColor: Colors.primary }]}>
+                  <Text style={{ fontSize: 24 }}>{isWithSadi ? "👗" : "🧑"}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={wz.optionLabel}>{typeInfo.label}</Text>
+                  <Text style={wz.optionSub}>{isWithSadi ? "मंदिर की साड़ी से श्रृंगार" : "भक्त अपनी साड़ी लेकर आएंगे"}</Text>
+                </View>
+                <View style={wz.priceBadge}><Text style={wz.priceBadgeText}>{fmt(typeInfo.amount)}</Text></View>
+              </TouchableOpacity>
+            )
+          })}
+          <TouchableOpacity style={wz.backBtnFull} onPress={() => goTo("SELECT_SLOT")}>
+            <Text style={wz.backBtnFullText}>← स्लॉट पर वापस</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </View>
+    )
+  }
+
+  // ── STEP 4: Devotee Details ──
+  if (step === "DEVOTEE") {
+    return (
+      <KeyboardAvoidingView style={st.root} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <WizHeader />
+        <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled">
+          <Text style={wz.formTitle}>भक्त की जानकारी</Text>
+          <View style={wz.badgeRow}>
+            <View style={[wz.infoBadge, { backgroundColor: "#FFF7ED", borderColor: "#FDBA74" }]}>
+              <Text style={[wz.infoBadgeText, { color: Colors.primary }]}>{longLabel(selectedDate)}</Text>
+            </View>
+          </View>
+          <View style={wz.badgeRow}>
+            <View style={[wz.infoBadge, { backgroundColor: "#EFF6FF", borderColor: "#93C5FD" }]}>
+              <Text style={[wz.infoBadgeText, { color: "#3b82f6" }]}>{slotLabels[selectedSlot]}</Text>
+            </View>
+            {shringarType && shringarTypes[shringarType] && (
+              <View style={[wz.infoBadge, { backgroundColor: "#F0FDF4", borderColor: "#86EFAC" }]}>
+                <Text style={[wz.infoBadgeText, { color: "#16a34a" }]}>{fmt(amount)}</Text>
+              </View>
+            )}
+          </View>
+
+          <Text style={wz.formLabel}>मोबाइल नंबर *</Text>
+          <TextInput style={wz.formInput} placeholder="10 अंकों का मोबाइल" placeholderTextColor={Colors.gray[400]} keyboardType="phone-pad" maxLength={10} value={phone} onChangeText={v => setPhone(v.replace(/\D/g, ""))} />
+
+          <Text style={wz.formLabel}>भक्त का नाम *</Text>
+          <TextInput style={wz.formInput} placeholder="पूरा नाम" placeholderTextColor={Colors.gray[400]} value={name} onChangeText={setName} />
+
+          <Text style={wz.formLabel}>ईमेल (वैकल्पिक)</Text>
+          <TextInput style={wz.formInput} placeholder="ईमेल" placeholderTextColor={Colors.gray[400]} keyboardType="email-address" autoCapitalize="none" value={email} onChangeText={setEmail} />
+        </ScrollView>
+        <BottomButtons onBack={() => goTo("SELECT_TYPE")} onNext={handleDevoteeSubmit} nextLabel="आगे बढ़ें →" />
+      </KeyboardAvoidingView>
+    )
+  }
+
+  // ── STEP 5: Payment ──
+  if (step === "PAYMENT") {
+    return (
+      <KeyboardAvoidingView style={st.root} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <WizHeader />
+        <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled">
+          <View style={wz.amtCard}>
+            <Text style={wz.amtLabel}>कुल राशि</Text>
+            <Text style={wz.amtValue}>{fmt(amount)}</Text>
+          </View>
+          <Text style={wz.payTitle}>भुगतान का तरीका</Text>
+          <View style={wz.payGrid}>
+            {PAYMENT_METHODS.map(m => (
+              <TouchableOpacity
+                key={m.key}
+                style={[wz.payCard, paymentMethod === m.key && wz.payCardActive]}
+                onPress={() => { setPaymentMethod(m.key); setPaymentStatus(m.key === "CASH" ? "PAID" : "PENDING") }}
+                activeOpacity={0.7}
+              >
+                <Text style={{ fontSize: 24, marginBottom: 6 }}>{m.icon}</Text>
+                <Text style={[wz.payLabel, paymentMethod === m.key && { color: Colors.primary, fontWeight: "700" }]}>{m.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          {paymentMethod && paymentMethod !== "CASH" && (
+            <View style={{ marginTop: 16 }}>
+              <Text style={wz.formLabel}>लेनदेन संदर्भ संख्या</Text>
+              <TextInput style={wz.formInput} placeholder="रेफ़रेंस नंबर" placeholderTextColor={Colors.gray[400]} value={transactionRef} onChangeText={setTransactionRef} />
+            </View>
+          )}
+        </ScrollView>
+        <BottomButtons
+          onBack={() => goTo("DEVOTEE")}
+          onNext={handlePaymentSubmit}
+          nextLabel="बुकिंग की पुष्टि करें"
+          disabled={!paymentMethod || createBooking.isPending}
+          loading={createBooking.isPending}
+        />
+      </KeyboardAvoidingView>
+    )
+  }
+
+  // ── STEP 6: Confirmation ──
+  return (
+    <View style={st.root}>
+      <WizHeader />
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: 30 }}>
+        <View style={wz.receiptCard}>
+          <View style={{ alignItems: "center", marginBottom: 8 }}>
+            <Text style={{ fontSize: 16, fontWeight: "800", color: Colors.black }}>श्री त्रिपुरासुन्दरी मंदिर</Text>
+            <Text style={{ fontSize: 11, color: Colors.gray[500], marginTop: 2 }}>व्यवस्थापक मण्डल, बांसवाड़ा (राज.)</Text>
+          </View>
+          <View style={{ height: 1, backgroundColor: Colors.gray[200], marginVertical: 10 }} />
+          <Text style={{ fontSize: 13, color: Colors.gray[600] }}>श्रृंगार बुकिंग रसीद</Text>
+          <View style={{ height: 1, backgroundColor: Colors.gray[200], marginVertical: 10 }} />
+
+          <View style={wz.receiptRow}><Text style={wz.receiptLabel}>तिथि</Text><Text style={wz.receiptVal}>{longLabel(selectedDate)}</Text></View>
+          <View style={wz.receiptRow}><Text style={wz.receiptLabel}>स्लॉट</Text><Text style={wz.receiptVal}>{slotLabels[selectedSlot]}</Text></View>
+          {shringarType && shringarTypes[shringarType] && (
+            <View style={wz.receiptRow}><Text style={wz.receiptLabel}>प्रकार</Text><Text style={wz.receiptVal}>{shringarTypes[shringarType].label}</Text></View>
+          )}
+          <View style={wz.receiptRow}><Text style={wz.receiptLabel}>भक्त</Text><Text style={wz.receiptVal}>{name}</Text></View>
+          <View style={wz.receiptRow}><Text style={wz.receiptLabel}>मोबाइल</Text><Text style={wz.receiptVal}>{phone}</Text></View>
+          <View style={{ height: 1, backgroundColor: Colors.gray[200], marginVertical: 10 }} />
+          <View style={wz.receiptRow}><Text style={{ fontSize: 15, fontWeight: "800", color: Colors.black }}>राशि</Text><Text style={{ fontSize: 17, fontWeight: "800", color: Colors.primary }}>{fmt(amount)}</Text></View>
+          <View style={{ height: 1, backgroundColor: Colors.gray[200], marginVertical: 10 }} />
+          <View style={wz.receiptRow}><Text style={wz.receiptLabel}>भुगतान</Text><Text style={wz.receiptVal}>{PAY_LABEL[paymentMethod] || paymentMethod}</Text></View>
+          <View style={{ flexDirection: "row", alignItems: "center", marginTop: 4 }}>
+            <Text style={wz.receiptLabel}>स्थिति: </Text>
+            <View style={{ backgroundColor: "#DEF7EC", paddingHorizontal: 10, paddingVertical: 3, borderRadius: 6 }}>
+              <Text style={{ fontSize: 12, fontWeight: "700", color: "#059669" }}>सफल</Text>
+            </View>
+          </View>
+          <View style={{ height: 1, backgroundColor: Colors.gray[200], marginVertical: 10 }} />
+          <View style={{ alignItems: "center" }}>
+            <Text style={{ fontSize: 10, color: Colors.primary }}>यह कंप्यूटर जनित रसीद है</Text>
+          </View>
+        </View>
+
+        <TouchableOpacity activeOpacity={0.85} onPress={onSuccess}>
+          <LinearGradient colors={["#16a34a", "#22c55e"]} style={{ paddingVertical: 14, borderRadius: 12, alignItems: "center", marginTop: 16 }} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
+            <Text style={{ fontSize: 14, fontWeight: "700", color: Colors.white }}>✓ पूर्ण — वापस जाएं</Text>
+          </LinearGradient>
+        </TouchableOpacity>
+      </ScrollView>
+    </View>
+  )
+}
+
+// ── Wizard-specific styles ──
+const wz = StyleSheet.create({
+  bottomBar: { flexDirection: "row", paddingHorizontal: 16, paddingVertical: 12, gap: 10, backgroundColor: Colors.white, borderTopWidth: 1, borderTopColor: Colors.gray[100] },
+  backBtn: { paddingVertical: 14, paddingHorizontal: 16, borderRadius: 12, borderWidth: 1.5, borderColor: Colors.gray[200], justifyContent: "center" },
+  backBtnText: { fontSize: 14, fontWeight: "600", color: Colors.gray[600] },
+  forwardBtn: { paddingVertical: 14, borderRadius: 12, alignItems: "center" },
+  forwardBtnText: { fontSize: 14, fontWeight: "700", color: Colors.white },
+
+  titleRow: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingTop: 16, gap: 10, flexWrap: "wrap" },
+  titleText: { fontSize: 18, fontWeight: "800", color: Colors.black },
+  priceBadge: { backgroundColor: "#FFF3E0", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, borderWidth: 1, borderColor: "#FFE0B2" },
+  priceBadgeText: { fontSize: 12, fontWeight: "700", color: Colors.primary },
+
+  infoCard: { flexDirection: "row", alignItems: "center", backgroundColor: "#FFF7ED", borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10, borderWidth: 1, borderColor: "#FFE0B2", gap: 8, flexWrap: "wrap" },
+  infoText: { fontSize: 13, fontWeight: "700", color: Colors.primary },
+
+  subtitle: { textAlign: "center", fontSize: 13, fontWeight: "600", color: Colors.gray[600], marginTop: 16, marginBottom: 10 },
+
+  optionCard: { flexDirection: "row", alignItems: "center", borderWidth: 2, borderColor: "#FFE0B2", backgroundColor: "#FFF7ED", borderRadius: 14, padding: 14, marginBottom: 10, gap: 12 },
+  optionIcon: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
+  optionLabel: { fontSize: 14, fontWeight: "700", color: Colors.primary },
+  optionSub: { fontSize: 11, color: Colors.gray[600], marginTop: 2 },
+
+  backBtnFull: { marginTop: 16, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 12, borderWidth: 1.5, borderColor: Colors.gray[200], alignItems: "center" },
+  backBtnFullText: { fontSize: 14, fontWeight: "600", color: Colors.gray[600] },
+
+  formTitle: { fontSize: 18, fontWeight: "800", color: Colors.primary, marginBottom: 8 },
+  badgeRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 6 },
+  infoBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, borderWidth: 1 },
+  infoBadgeText: { fontSize: 11, fontWeight: "600" },
+  formLabel: { fontSize: 13, fontWeight: "600", color: Colors.gray[600], marginBottom: 6, marginTop: 16 },
+  formInput: { backgroundColor: "#FAFAFA", borderRadius: 10, paddingHorizontal: 16, paddingVertical: 14, fontSize: 15, color: Colors.black, borderWidth: 1, borderColor: Colors.gray[200] },
+
+  amtCard: { alignItems: "center", backgroundColor: "#FFF7ED", borderRadius: 14, paddingVertical: 18, marginBottom: 20 },
+  amtLabel: { fontSize: 13, color: Colors.gray[500] },
+  amtValue: { fontSize: 28, fontWeight: "800", color: Colors.primary, marginTop: 4 },
+  payTitle: { fontSize: 15, fontWeight: "700", color: Colors.black, marginBottom: 12 },
+  payGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  payCard: { width: (width - 42 - 10) / 2, alignItems: "center", justifyContent: "center", paddingVertical: 18, borderRadius: 12, borderWidth: 2, borderColor: Colors.gray[200], backgroundColor: Colors.white },
+  payCardActive: { borderColor: Colors.primary, backgroundColor: "#FFF7ED" },
+  payLabel: { fontSize: 13, fontWeight: "600", color: Colors.gray[500] },
+
+  receiptCard: { backgroundColor: Colors.white, borderRadius: 14, padding: 20, borderWidth: 1, borderColor: Colors.gray[200] },
+  receiptRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 4 },
+  receiptLabel: { fontSize: 13, color: Colors.gray[500] },
+  receiptVal: { fontSize: 13, fontWeight: "600", color: Colors.black, flex: 1, textAlign: "right" },
+})
 
 const st = StyleSheet.create({
   root: { flex: 1, backgroundColor: "#FAFAFA" },
@@ -598,4 +1118,9 @@ const st = StyleSheet.create({
   slotDetailAmt: { fontSize: 12, fontWeight: "700", color: "#059669" },
   slotDetailSource: { fontSize: 11, color: Colors.gray[400], marginTop: 4 },
   slotEmpty: { fontSize: 13, color: Colors.gray[400], textAlign: "center", paddingVertical: 8 },
+
+  // FAB
+  fab: { position: "absolute", bottom: 20, right: 16, borderRadius: 28, elevation: 8, shadowColor: "#000", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 6 },
+  fabGradient: { paddingHorizontal: 20, paddingVertical: 14, borderRadius: 28, flexDirection: "row", alignItems: "center" },
+  fabText: { fontSize: 14, fontWeight: "800", color: Colors.white },
 })

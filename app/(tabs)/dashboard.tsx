@@ -6,6 +6,7 @@ import api from "@/lib/api"
 import { Colors } from "@/constants/Colors"
 import { useAuth } from "@/lib/auth"
 import { useMode } from "@/lib/mode"
+import { router } from "expo-router"
 
 type IncomeExpenseItem = { count: number; amount: number }
 type DashboardData = {
@@ -118,7 +119,7 @@ export default function DashboardScreen() {
             {user?.role === "SUPER_ADMIN" ? "सुपर एडमिन" : "मंदिर एडमिन"}
           </Text>
         </View>
-        <TouchableOpacity style={{ backgroundColor: "rgba(255,255,255,0.3)", paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: "rgba(255,255,255,0.5)" }} onPress={() => setMode("erp")}>
+        <TouchableOpacity style={{ backgroundColor: "rgba(255,255,255,0.3)", paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: "rgba(255,255,255,0.5)" }} onPress={() => { setMode("erp"); router.replace("/more" as any) }}>
           <Text style={{ fontSize: 12, fontWeight: "700", color: "#fff" }}>मंदिर ERP →</Text>
         </TouchableOpacity>
       </LinearGradient>

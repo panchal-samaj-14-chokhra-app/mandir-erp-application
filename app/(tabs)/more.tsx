@@ -3,6 +3,7 @@ import { LinearGradient } from "expo-linear-gradient"
 import { Colors } from "@/constants/Colors"
 import { useMode } from "@/lib/mode"
 import { useAuth } from "@/lib/auth"
+import { router } from "expo-router"
 
 const { width } = Dimensions.get("window")
 const CARD_W = (width - 48 - 12) / 2
@@ -148,7 +149,7 @@ export default function ERPScreen() {
           <Text style={s.headerTitle}>मंदिर ERP</Text>
           <Text style={s.headerSub}>श्री त्रिपुरा सुंदरी मंदिर</Text>
         </View>
-        <TouchableOpacity style={s.switchBtn} onPress={() => setMode("seva")} activeOpacity={0.8}>
+        <TouchableOpacity style={s.switchBtn} onPress={() => { setMode("seva"); router.replace("/" as any) }} activeOpacity={0.8}>
           <Text style={s.switchBtnText}>सेवा काउंटर</Text>
         </TouchableOpacity>
       </LinearGradient>

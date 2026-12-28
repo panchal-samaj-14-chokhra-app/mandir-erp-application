@@ -200,7 +200,7 @@ export default function SevaCounterScreen() {
         {/* Orange Header */}
         <LinearGradient colors={[Colors.gradient.start, Colors.gradient.end]} style={s.header} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
           <Text style={s.headerTitle}>सेवा काउंटर</Text>
-          <TouchableOpacity style={s.switchPill} onPress={() => setMode("erp")} activeOpacity={0.8}>
+          <TouchableOpacity style={s.switchPill} onPress={() => { setMode("erp"); router.replace("/more" as any) }} activeOpacity={0.8}>
             <Text style={s.switchPillText}>मंदिर ERP →</Text>
           </TouchableOpacity>
         </LinearGradient>

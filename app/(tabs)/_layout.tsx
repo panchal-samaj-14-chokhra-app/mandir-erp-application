@@ -1,7 +1,7 @@
 import { Tabs, Redirect } from "expo-router"
 import { SymbolView } from "expo-symbols"
 import { useAuth } from "@/lib/auth"
-import { ActivityIndicator, View } from "react-native"
+import { ActivityIndicator, View, Platform } from "react-native"
 import { Colors } from "@/constants/Colors"
 
 export default function TabLayout() {
@@ -26,19 +26,31 @@ export default function TabLayout() {
         tabBarInactiveTintColor: Colors.gray[400],
         tabBarStyle: {
           backgroundColor: Colors.white,
-          borderTopColor: Colors.gray[200],
-          height: 60,
-          paddingBottom: 8,
-          paddingTop: 4,
+          borderTopWidth: 0,
+          height: Platform.OS === "ios" ? 88 : 68,
+          paddingBottom: Platform.OS === "ios" ? 28 : 10,
+          paddingTop: 8,
+          shadowColor: Colors.shadow.elevated,
+          shadowOffset: { width: 0, height: -4 },
+          shadowOpacity: 1,
+          shadowRadius: 12,
+          elevation: 12,
         },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
-        headerStyle: { backgroundColor: Colors.primary },
-        headerTintColor: Colors.white,
-        headerTitleStyle: { fontWeight: "700" },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: "700" },
+        headerShown: false,
       }}
     >
       <Tabs.Screen
         name="index"
+        options={{
+          title: "सेवा काउंटर",
+          tabBarIcon: ({ color }) => (
+            <SymbolView name={{ ios: "cart.fill", android: "shopping_cart", web: "shopping_cart" }} tintColor={color} size={24} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="dashboard"
         options={{
           title: "डैशबोर्ड",
           tabBarIcon: ({ color }) => (

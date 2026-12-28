@@ -1,7 +1,17 @@
-import { View, Text, StyleSheet, TouchableOpacity, Alert } from "react-native"
+import { View, Text, StyleSheet, TouchableOpacity, Alert, ScrollView } from "react-native"
+import { LinearGradient } from "expo-linear-gradient"
 import { Colors } from "@/constants/Colors"
 import { useAuth } from "@/lib/auth"
 import { APP_NAME, APP_SUBTITLE } from "@/constants/config"
+
+function SettingRow({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.settingRow}>
+      <Text style={styles.settingLabel}>{label}</Text>
+      <Text style={styles.settingValue}>{value}</Text>
+    </View>
+  )
+}
 
 export default function SettingsScreen() {
   const { user, logout } = useAuth()
@@ -15,55 +25,73 @@ export default function SettingsScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.profileCard}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>
-            {user?.email?.[0]?.toUpperCase() || "U"}
-          </Text>
+      <LinearGradient colors={[Colors.gradient.start, Colors.gradient.end]} style={styles.header}>
+        <Text style={styles.headerTitle}>सेटिंग</Text>
+      </LinearGradient>
+
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16 }}>
+        <View style={styles.profileCard}>
+          <LinearGradient colors={[Colors.gradient.start, Colors.gradient.end]} style={styles.avatar}>
+            <Text style={styles.avatarText}>
+              {user?.email?.[0]?.toUpperCase() || "U"}
+            </Text>
+          </LinearGradient>
+          <Text style={styles.email}>{user?.email}</Text>
+          <View style={styles.roleBadge}>
+            <Text style={styles.roleText}>
+              {user?.role === "SUPER_ADMIN" ? "सुपर एडमिन" : "मंदिर एडमिन"}
+            </Text>
+          </View>
         </View>
-        <Text style={styles.email}>{user?.email}</Text>
-        <Text style={styles.role}>
-          {user?.role === "SUPER_ADMIN" ? "सुपर एडमिन" : "मंदिर एडमिन"}
-        </Text>
-      </View>
 
-      <View style={styles.infoCard}>
-        <Text style={styles.infoLabel}>{APP_SUBTITLE}</Text>
-        <Text style={styles.infoValue}>{APP_NAME} v1.0.0</Text>
-      </View>
+        <View style={styles.infoCard}>
+          <SettingRow label="मंदिर" value={APP_SUBTITLE} />
+          <SettingRow label="ऐप" value={APP_NAME} />
+          <SettingRow label="वर्शन" value="1.0.0" />
+        </View>
 
-      <TouchableOpacity style={styles.logoutButton} onPress={handleLogout} activeOpacity={0.8}>
-        <Text style={styles.logoutText}>लॉगआउट</Text>
-      </TouchableOpacity>
+        <TouchableOpacity style={styles.logoutButton} onPress={handleLogout} activeOpacity={0.8}>
+          <Text style={styles.logoutText}>लॉगआउट</Text>
+        </TouchableOpacity>
+
+        <Text style={styles.footerText}>केवल अधिकृत प्रशासकों के लिए</Text>
+      </ScrollView>
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.background, padding: 16 },
+  container: { flex: 1, backgroundColor: Colors.background },
+  header: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 20, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
+  headerTitle: { fontSize: 22, fontWeight: "800", color: Colors.white },
   profileCard: {
-    backgroundColor: Colors.white, borderRadius: 16, padding: 24,
-    alignItems: "center", marginTop: 16,
-    shadowColor: "#000", shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06, shadowRadius: 8, elevation: 3,
+    backgroundColor: Colors.white, borderRadius: 24, padding: 28, alignItems: "center", marginBottom: 16,
+    shadowColor: Colors.shadow.card, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 1, shadowRadius: 12, elevation: 3,
   },
   avatar: {
-    width: 64, height: 64, borderRadius: 32,
-    backgroundColor: Colors.primary, alignItems: "center", justifyContent: "center",
-    marginBottom: 12,
+    width: 72, height: 72, borderRadius: 36, alignItems: "center", justifyContent: "center", marginBottom: 16,
+    shadowColor: Colors.shadow.primary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 1, shadowRadius: 12, elevation: 4,
   },
-  avatarText: { fontSize: 28, fontWeight: "700", color: Colors.white },
-  email: { fontSize: 16, fontWeight: "600", color: Colors.black },
-  role: { fontSize: 13, color: Colors.gray[500], marginTop: 4 },
+  avatarText: { fontSize: 32, fontWeight: "800", color: Colors.white },
+  email: { fontSize: 16, fontWeight: "700", color: Colors.black },
+  roleBadge: { backgroundColor: Colors.card.orange, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 12, marginTop: 8 },
+  roleText: { fontSize: 13, fontWeight: "700", color: Colors.primary },
   infoCard: {
-    backgroundColor: Colors.white, borderRadius: 12, padding: 16,
-    marginTop: 16, flexDirection: "row", justifyContent: "space-between", alignItems: "center",
+    backgroundColor: Colors.white, borderRadius: 20, overflow: "hidden", marginBottom: 16,
+    shadowColor: Colors.shadow.elevated, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 1, shadowRadius: 8, elevation: 2,
   },
-  infoLabel: { fontSize: 14, fontWeight: "600", color: Colors.gray[700] },
-  infoValue: { fontSize: 13, color: Colors.gray[500] },
+  settingRow: {
+    flexDirection: "row", justifyContent: "space-between", alignItems: "center",
+    paddingHorizontal: 20, paddingVertical: 16,
+    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Colors.gray[100],
+  },
+  settingLabel: { fontSize: 15, fontWeight: "600", color: Colors.black },
+  settingValue: { fontSize: 14, color: Colors.gray[500] },
   logoutButton: {
-    backgroundColor: Colors.danger, borderRadius: 12,
-    paddingVertical: 16, alignItems: "center", marginTop: 32,
+    backgroundColor: Colors.danger, borderRadius: 16,
+    paddingVertical: 16, alignItems: "center",
+    shadowColor: "rgba(239,68,68,0.3)", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 1, shadowRadius: 12, elevation: 4,
   },
   logoutText: { color: Colors.white, fontSize: 16, fontWeight: "700" },
+  footerText: { textAlign: "center", fontSize: 12, color: Colors.gray[400], marginTop: 24 },
 })

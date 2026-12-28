@@ -4,6 +4,7 @@ import * as SplashScreen from "expo-splash-screen"
 import { StatusBar } from "expo-status-bar"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { AuthProvider } from "@/lib/auth"
+import { ModeProvider } from "@/lib/mode"
 import Toast from "react-native-toast-message"
 
 export { ErrorBoundary } from "expo-router"
@@ -24,12 +25,14 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="login" />
-          <Stack.Screen name="(tabs)" />
-        </Stack>
-        <StatusBar style="light" />
-        <Toast />
+        <ModeProvider>
+          <Stack screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="login" />
+            <Stack.Screen name="(tabs)" />
+          </Stack>
+          <StatusBar style="light" />
+          <Toast />
+        </ModeProvider>
       </AuthProvider>
     </QueryClientProvider>
   )

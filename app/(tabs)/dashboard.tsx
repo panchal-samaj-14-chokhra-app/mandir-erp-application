@@ -1,10 +1,11 @@
-import { View, Text, StyleSheet, ScrollView, RefreshControl, Dimensions } from "react-native"
+import { View, Text, StyleSheet, ScrollView, RefreshControl, Dimensions, TouchableOpacity } from "react-native"
 import { useState, useCallback } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { LinearGradient } from "expo-linear-gradient"
 import api from "@/lib/api"
 import { Colors } from "@/constants/Colors"
 import { useAuth } from "@/lib/auth"
+import { useMode } from "@/lib/mode"
 
 type IncomeExpenseItem = { count: number; amount: number }
 type DashboardData = {
@@ -85,6 +86,7 @@ function TransactionRow({ item }: { item: DashboardData["recentTransactions"][0]
 
 export default function DashboardScreen() {
   const { user } = useAuth()
+  const { setMode } = useMode()
   const [refreshing, setRefreshing] = useState(false)
 
   const { data, isLoading, refetch } = useQuery({
@@ -110,10 +112,15 @@ export default function DashboardScreen() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} />}
     >
       <LinearGradient colors={[Colors.gradient.headerStart, Colors.gradient.headerEnd]} style={styles.greeting}>
-        <Text style={styles.greetingText}>🙏 नमस्ते</Text>
-        <Text style={styles.roleText}>
-          {user?.role === "SUPER_ADMIN" ? "सुपर एडमिन" : "मंदिर एडमिन"}
-        </Text>
+        <View>
+          <Text style={styles.greetingText}>🙏 नमस्ते</Text>
+          <Text style={styles.roleText}>
+            {user?.role === "SUPER_ADMIN" ? "सुपर एडमिन" : "मंदिर एडमिन"}
+          </Text>
+        </View>
+        <TouchableOpacity style={{ backgroundColor: "rgba(255,255,255,0.2)", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 }} onPress={() => setMode("erp")}>
+          <Text style={{ fontSize: 11, fontWeight: "700", color: "#fff" }}>मंदिर ERP →</Text>
+        </TouchableOpacity>
       </LinearGradient>
 
       {data?.alerts?.map((a, i) => (
@@ -160,7 +167,7 @@ export default function DashboardScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
-  greeting: { padding: 24, paddingTop: 16, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
+  greeting: { padding: 24, paddingTop: 16, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   greetingText: { fontSize: 26, fontWeight: "800", color: Colors.white },
   roleText: { fontSize: 14, color: "rgba(255,255,255,0.8)", marginTop: 4 },
   sectionTitle: { fontSize: 17, fontWeight: "700", color: Colors.black, marginHorizontal: 16, marginTop: 24, marginBottom: 12 },

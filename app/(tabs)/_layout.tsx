@@ -1,23 +1,16 @@
 import { Tabs, Redirect } from "expo-router"
 import { useAuth } from "@/lib/auth"
-import { ActivityIndicator, View, Platform, Text } from "react-native"
+import { useMode } from "@/lib/mode"
+import { ActivityIndicator, View, Platform, Text, TouchableOpacity } from "react-native"
 import { Colors } from "@/constants/Colors"
 
-function TabIcon({ icon, color, badge }: { icon: string; color: string; badge?: number }) {
-  return (
-    <View style={{ alignItems: "center", justifyContent: "center" }}>
-      <Text style={{ fontSize: 22, color }}>{icon}</Text>
-      {badge ? (
-        <View style={{ position: "absolute", top: -4, right: -10, backgroundColor: Colors.primary, borderRadius: 8, minWidth: 16, height: 16, alignItems: "center", justifyContent: "center", paddingHorizontal: 3 }}>
-          <Text style={{ fontSize: 9, fontWeight: "800", color: "#fff" }}>{badge}</Text>
-        </View>
-      ) : null}
-    </View>
-  )
+function TabIcon({ label, color }: { label: string; color: string }) {
+  return <Text style={{ fontSize: 20, color }}>{label}</Text>
 }
 
 export default function TabLayout() {
   const { isLoggedIn, isLoading } = useAuth()
+  const { mode, setMode } = useMode()
 
   if (isLoading) {
     return (
@@ -31,73 +24,78 @@ export default function TabLayout() {
     return <Redirect href="/login" />
   }
 
+  const isSeva = mode === "seva"
+
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Colors.primary,
+        tabBarActiveTintColor: isSeva ? Colors.primary : "#1e293b",
         tabBarInactiveTintColor: Colors.gray[400],
         tabBarStyle: {
           backgroundColor: Colors.white,
           borderTopWidth: 0,
-          height: Platform.OS === "ios" ? 88 : 68,
-          paddingBottom: Platform.OS === "ios" ? 28 : 10,
-          paddingTop: 8,
-          shadowColor: Colors.shadow.elevated,
-          shadowOffset: { width: 0, height: -4 },
+          height: Platform.OS === "ios" ? 84 : 64,
+          paddingBottom: Platform.OS === "ios" ? 24 : 8,
+          paddingTop: 6,
+          shadowColor: "rgba(0,0,0,0.08)",
+          shadowOffset: { width: 0, height: -2 },
           shadowOpacity: 1,
-          shadowRadius: 12,
-          elevation: 12,
+          shadowRadius: 8,
+          elevation: 8,
+          display: isSeva ? "flex" : "none",
         },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: "700" },
+        tabBarLabelStyle: { fontSize: 10, fontWeight: "600" },
         headerShown: false,
       }}
     >
+      {/* Seva Counter Tabs */}
       <Tabs.Screen
         name="index"
         options={{
-          title: "सेवा काउंटर",
-          tabBarIcon: ({ color }) => <TabIcon icon="🛒" color={color} />,
+          title: "नई बुकिंग",
+          tabBarIcon: ({ color }) => <TabIcon label="🛒" color={color} />,
+          href: isSeva ? "/" : null,
+        }}
+      />
+      <Tabs.Screen
+        name="bookings"
+        options={{
+          title: "बुकिंग इतिहास",
+          tabBarIcon: ({ color }) => <TabIcon label="📋" color={color} />,
+          href: isSeva ? "/bookings" : null,
         }}
       />
       <Tabs.Screen
         name="dashboard"
         options={{
           title: "डैशबोर्ड",
-          tabBarIcon: ({ color }) => <TabIcon icon="📊" color={color} />,
+          tabBarIcon: ({ color }) => <TabIcon label="📊" color={color} />,
+          href: isSeva ? "/dashboard" : null,
         }}
       />
       <Tabs.Screen
-        name="shringar"
+        name="expense"
         options={{
-          title: "श्रृंगार",
-          tabBarIcon: ({ color }) => <TabIcon icon="✨" color={color} />,
+          title: "खर्च प्रबंधन",
+          tabBarIcon: ({ color }) => <TabIcon label="💸" color={color} />,
+          href: isSeva ? "/expense" : null,
         }}
       />
-      <Tabs.Screen
-        name="cash-daan"
-        options={{
-          title: "नकद दान",
-          tabBarIcon: ({ color }) => <TabIcon icon="💰" color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="bookings"
-        options={{
-          title: "बुकिंग",
-          tabBarIcon: ({ color }) => <TabIcon icon="📋" color={color} />,
-        }}
-      />
+
+      {/* ERP Screen (shown as full screen when mode=erp) */}
       <Tabs.Screen
         name="more"
         options={{
-          title: "और मॉड्यूल",
-          tabBarIcon: ({ color }) => <TabIcon icon="⚙️" color={color} />,
+          title: "मंदिर ERP",
+          tabBarIcon: ({ color }) => <TabIcon label="🏛" color={color} />,
+          href: !isSeva ? "/more" : null,
         }}
       />
-      <Tabs.Screen
-        name="settings"
-        options={{ href: null }}
-      />
+
+      {/* Hidden screens (accessible via navigation, not in tab bar) */}
+      <Tabs.Screen name="shringar" options={{ href: null }} />
+      <Tabs.Screen name="cash-daan" options={{ href: null }} />
+      <Tabs.Screen name="settings" options={{ href: null }} />
     </Tabs>
   )
 }

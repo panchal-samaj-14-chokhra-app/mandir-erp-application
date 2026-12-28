@@ -8,6 +8,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import api from "@/lib/api"
 import { Colors } from "@/constants/Colors"
 import Toast from "react-native-toast-message"
+import { useMode } from "@/lib/mode"
 
 const { width } = Dimensions.get("window")
 const CARD_W = (width - 40 - 10) / 2
@@ -89,6 +90,7 @@ function CartRow({ item, onUpdate, onRemove }: {
 
 export default function SevaCounterScreen() {
   const queryClient = useQueryClient()
+  const { setMode } = useMode()
   const [step, setStep] = useState<Step>("SERVICES")
   const [cart, setCart] = useState<CartItem[]>([])
   const [devotee, setDevotee] = useState<DevoteeInfo>({ name: "", phone: "", email: "", gotra: "", address: "" })
@@ -195,9 +197,10 @@ export default function SevaCounterScreen() {
       <View style={s.root}>
         {/* Orange Header */}
         <LinearGradient colors={[Colors.gradient.start, Colors.gradient.end]} style={s.header} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
-          <Text style={{ fontSize: 22 }}>🕉️</Text>
           <Text style={s.headerTitle}>सेवा काउंटर</Text>
-          <View style={{ width: 22 }} />
+          <TouchableOpacity style={s.switchPill} onPress={() => setMode("erp")} activeOpacity={0.8}>
+            <Text style={s.switchPillText}>मंदिर ERP →</Text>
+          </TouchableOpacity>
         </LinearGradient>
 
         <ScrollView
@@ -561,7 +564,9 @@ const s = StyleSheet.create({
     flexDirection: "row", alignItems: "center", justifyContent: "space-between",
     paddingHorizontal: 16, paddingTop: 10, paddingBottom: 14,
   },
-  headerTitle: { fontSize: 17, fontWeight: "800", color: Colors.white },
+  headerTitle: { fontSize: 17, fontWeight: "800", color: Colors.white, flex: 1 },
+  switchPill: { backgroundColor: "rgba(255,255,255,0.2)", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
+  switchPillText: { fontSize: 11, fontWeight: "700", color: Colors.white },
 
   // ── Section Header ──
   sectionHeader: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingTop: 16, gap: 10 },

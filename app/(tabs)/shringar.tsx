@@ -86,7 +86,7 @@ export default function ShringarScreen() {
   const [search, setSearch] = useState("")
   const [selectedDate, setSelectedDate] = useState("")
   const [refreshing, setRefreshing] = useState(false)
-  const [showBooking, setShowBooking] = useState(false)
+  const [bookingInit, setBookingInit] = useState<{ date: string; slot: string } | null>(null)
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["shringar-admin-bookings"],
@@ -287,8 +287,8 @@ export default function ShringarScreen() {
                 <TouchableOpacity
                   key={date}
                   style={[st.dateCell, cellStyle]}
-                  onPress={() => hasBookings && setSelectedDate(date)}
-                  activeOpacity={hasBookings ? 0.7 : 1}
+                  onPress={() => !past && setSelectedDate(date)}
+                  activeOpacity={past ? 1 : 0.7}
                 >
                   <Text style={[st.dateCellText, textStyle]}>{d}</Text>
                   {hasBookings && (
@@ -429,7 +429,16 @@ export default function ShringarScreen() {
                         </Text>
                       </View>
                     ) : (
-                      <Text style={st.slotEmpty}>खाली</Text>
+                      <View style={{ alignItems: "center", paddingVertical: 4 }}>
+                        <Text style={st.slotEmpty}>खाली</Text>
+                        <TouchableOpacity
+                          style={{ marginTop: 8, backgroundColor: Colors.primary, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8 }}
+                          onPress={() => { setSelectedDate(""); setBookingInit({ date: selectedDate, slot: slotKey }) }}
+                          activeOpacity={0.8}
+                        >
+                          <Text style={{ color: Colors.white, fontWeight: "700", fontSize: 13 }}>बुक करें</Text>
+                        </TouchableOpacity>
+                      </View>
                     )}
                   </View>
                 )
@@ -443,23 +452,16 @@ export default function ShringarScreen() {
         </View>
       </Modal>
 
-      {/* FAB — New Booking */}
-      <TouchableOpacity
-        style={st.fab}
-        activeOpacity={0.85}
-        onPress={() => setShowBooking(true)}
-      >
-        <LinearGradient colors={[Colors.gradient.start, Colors.gradient.end]} style={st.fabGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
-          <Text style={st.fabText}>+ नई बुकिंग</Text>
-        </LinearGradient>
-      </TouchableOpacity>
-
       {/* Booking Wizard Modal */}
-      <Modal visible={showBooking} animationType="slide" onRequestClose={() => setShowBooking(false)}>
-        <BookingWizard
-          onClose={() => setShowBooking(false)}
-          onSuccess={() => { setShowBooking(false); refetch() }}
-        />
+      <Modal visible={!!bookingInit} animationType="slide" onRequestClose={() => setBookingInit(null)}>
+        {bookingInit && (
+          <BookingWizard
+            onClose={() => setBookingInit(null)}
+            onSuccess={() => { setBookingInit(null); refetch() }}
+            initialDate={bookingInit.date}
+            initialSlot={bookingInit.slot}
+          />
+        )}
       </Modal>
     </View>
   )
@@ -536,14 +538,14 @@ const PAYMENT_METHODS = [
   { key: "OTHER", label: "अन्य", icon: "⋯" },
 ]
 
-function BookingWizard({ onClose, onSuccess }: { onClose: () => void; onSuccess: () => void }) {
+function BookingWizard({ onClose, onSuccess, initialDate, initialSlot }: { onClose: () => void; onSuccess: () => void; initialDate?: string; initialSlot?: string }) {
   const queryClient = useQueryClient()
   const scrollRef = useRef<any>(null)
 
-  const [step, setStep] = useState<WizardStep>("SELECT_DATE")
+  const [step, setStep] = useState<WizardStep>(initialDate && initialSlot ? "SELECT_TYPE" : "SELECT_DATE")
   const [monthIdx, setMonthIdx] = useState(0)
-  const [selectedDate, setSelectedDate] = useState("")
-  const [selectedSlot, setSelectedSlot] = useState("")
+  const [selectedDate, setSelectedDate] = useState(initialDate || "")
+  const [selectedSlot, setSelectedSlot] = useState(initialSlot || "")
   const [shringarType, setShringarType] = useState("")
   const [name, setName] = useState("")
   const [phone, setPhone] = useState("")
@@ -1119,8 +1121,4 @@ const st = StyleSheet.create({
   slotDetailSource: { fontSize: 11, color: Colors.gray[400], marginTop: 4 },
   slotEmpty: { fontSize: 13, color: Colors.gray[400], textAlign: "center", paddingVertical: 8 },
 
-  // FAB
-  fab: { position: "absolute", bottom: 20, right: 16, borderRadius: 28, elevation: 8, shadowColor: "#000", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 6 },
-  fabGradient: { paddingHorizontal: 20, paddingVertical: 14, borderRadius: 28, flexDirection: "row", alignItems: "center" },
-  fabText: { fontSize: 14, fontWeight: "800", color: Colors.white },
 })

@@ -265,7 +265,7 @@ export default function ShringarScreen() {
               const hasBookings = list.length > 0
               const bothSlots = list.length >= 2
               const isBlocked = list.length > 0 && list.every(b => b.status === "blocked")
-              const hasPaid = list.some(b => b.paymentStatus === "PAID")
+              const allConfirmed = list.every(b => b.status === "confirmed" || b.paymentStatus === "PAID")
 
               let cellStyle = st.dateEmpty
               let textStyle = st.dateEmptyText
@@ -279,8 +279,8 @@ export default function ShringarScreen() {
                 cellStyle = st.dateFull
                 textStyle = st.dateFullText
               } else if (hasBookings) {
-                cellStyle = hasPaid ? st.dateConfirmed : st.datePending
-                textStyle = hasPaid ? st.dateConfirmedText : st.datePendingText
+                cellStyle = allConfirmed ? st.dateConfirmed : st.datePending
+                textStyle = allConfirmed ? st.dateConfirmedText : st.datePendingText
               }
 
               return (
@@ -900,6 +900,27 @@ function BookingWizard({ onClose, onSuccess, initialDate, initialSlot }: { onClo
               <TextInput style={wz.formInput} placeholder="रेफ़रेंस नंबर" placeholderTextColor={Colors.gray[400]} value={transactionRef} onChangeText={setTransactionRef} />
             </View>
           )}
+          {paymentMethod && (
+            <View style={{ marginTop: 16 }}>
+              <Text style={wz.payTitle}>भुगतान की स्थिति</Text>
+              <View style={{ flexDirection: "row", gap: 10 }}>
+                <TouchableOpacity
+                  style={[wz.payStatusBtn, paymentStatus === "PAID" && { borderColor: "#059669", backgroundColor: "#DEF7EC" }]}
+                  onPress={() => setPaymentStatus("PAID")}
+                >
+                  <Text style={{ fontSize: 16 }}>✓</Text>
+                  <Text style={[{ fontSize: 13, fontWeight: "600", color: Colors.gray[500] }, paymentStatus === "PAID" && { color: "#059669" }]}>भुगतान सफल</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[wz.payStatusBtn, paymentStatus === "PENDING" && { borderColor: "#D97706", backgroundColor: "#FEF3C7" }]}
+                  onPress={() => setPaymentStatus("PENDING")}
+                >
+                  <Text style={{ fontSize: 16 }}>⏳</Text>
+                  <Text style={[{ fontSize: 13, fontWeight: "600", color: Colors.gray[500] }, paymentStatus === "PENDING" && { color: "#D97706" }]}>भुगतान लंबित</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
         </ScrollView>
         <BottomButtons
           onBack={() => goTo("DEVOTEE")}
@@ -1000,6 +1021,7 @@ const wz = StyleSheet.create({
   payCard: { width: (width - 42 - 10) / 2, alignItems: "center", justifyContent: "center", paddingVertical: 18, borderRadius: 12, borderWidth: 2, borderColor: Colors.gray[200], backgroundColor: Colors.white },
   payCardActive: { borderColor: Colors.primary, backgroundColor: "#FFF7ED" },
   payLabel: { fontSize: 13, fontWeight: "600", color: Colors.gray[500] },
+  payStatusBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 14, borderRadius: 12, borderWidth: 2, borderColor: Colors.gray[200], backgroundColor: Colors.white },
 
   receiptCard: { backgroundColor: Colors.white, borderRadius: 14, padding: 20, borderWidth: 1, borderColor: Colors.gray[200] },
   receiptRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 4 },

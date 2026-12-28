@@ -217,16 +217,17 @@ function ShringarCalendarView({ bookings, refreshing, onRefresh }: { bookings: a
   const [monthIdx, setMonthIdx] = useState(0)
   const [selectedDate, setSelectedDate] = useState("")
 
+  const active = useMemo(() => bookings.filter((b: any) => b.status !== "cancelled"), [bookings])
   const byDate = useMemo(() => {
     const m = new Map<string, any[]>()
-    for (const b of bookings) {
+    for (const b of active) {
       if (!b.date) continue
       const list = m.get(b.date) || []
       list.push(b)
       m.set(b.date, list)
     }
     return m
-  }, [bookings])
+  }, [active])
 
   const months = useMemo(() => {
     const [y, m] = today.split("-").map(Number)
@@ -284,15 +285,17 @@ function ShringarCalendarView({ bookings, refreshing, onRefresh }: { bookings: a
             const list = byDate.get(date) || []
             const past = date < today
             const hasBookings = list.length > 0
-            const hasPaid = list.some((b: any) => b.paymentStatus === "PAID")
             const isBlocked = list.length > 0 && list.every((b: any) => b.status === "blocked")
+            const allConfirmed = list.length > 0 && list.every((b: any) => b.status === "confirmed" || b.paymentStatus === "PAID")
+            const bothSlots = list.length >= 2
 
             let cellBg = "#fff"
             let cellBorder = Colors.gray[200]
             let textColor = Colors.gray[700]
             if (past && !hasBookings) { cellBg = "transparent"; cellBorder = "transparent"; textColor = Colors.gray[300] }
             else if (isBlocked) { cellBg = "#F3F4F6"; cellBorder = "#D1D5DB"; textColor = "#6B7280" }
-            else if (hasBookings && hasPaid) { cellBg = "#DEF7EC"; cellBorder = "#86EFAC"; textColor = "#166534" }
+            else if (bothSlots) { cellBg = "#FFF7ED"; cellBorder = "#FDBA74"; textColor = "#C2410C" }
+            else if (hasBookings && allConfirmed) { cellBg = "#DEF7EC"; cellBorder = "#86EFAC"; textColor = "#166534" }
             else if (hasBookings) { cellBg = "#FEF3C7"; cellBorder = "#FCD34D"; textColor = "#92400E" }
 
             return (
@@ -317,6 +320,7 @@ function ShringarCalendarView({ bookings, refreshing, onRefresh }: { bookings: a
         <View style={cal.legend}>
           <View style={cal.legendItem}><View style={[cal.legendBox, { backgroundColor: "#DEF7EC", borderColor: "#86EFAC" }]} /><Text style={cal.legendText}>सफल</Text></View>
           <View style={cal.legendItem}><View style={[cal.legendBox, { backgroundColor: "#FEF3C7", borderColor: "#FCD34D" }]} /><Text style={cal.legendText}>प्रतीक्षा</Text></View>
+          <View style={cal.legendItem}><View style={[cal.legendBox, { backgroundColor: "#FFF7ED", borderColor: "#FDBA74" }]} /><Text style={cal.legendText}>दोनों स्लॉट</Text></View>
           <View style={cal.legendItem}><View style={[cal.legendBox, { backgroundColor: "#F3F4F6", borderColor: "#D1D5DB" }]} /><Text style={cal.legendText}>बंद</Text></View>
         </View>
       </ScrollView>
@@ -403,7 +407,7 @@ export default function BookingsScreen() {
       if (debouncedSearch) params.search = debouncedSearch
       const res = await api.get(TAB_API[tab], { params })
       const d = res.data
-      const list = d.data?.bookings || d.data?.donations || d.data || d.bookings || d.donations || []
+      const list = d.data?.orders || d.data?.bookings || d.data?.donations || d.data || d.bookings || d.donations || []
       const totalPages = d.data?.totalPages || d.totalPages || 1
       return { list: Array.isArray(list) ? list : [], page: pageParam, totalPages }
     },
@@ -533,11 +537,11 @@ const st = StyleSheet.create({
 
   tabRow: { paddingHorizontal: 16, paddingVertical: 10, gap: 8 },
   tabChip: {
-    flexDirection: "row", alignItems: "center", gap: 6,
-    paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20,
+    flexDirection: "row", alignItems: "center", gap: 4,
+    paddingHorizontal: 10, paddingVertical: 6, borderRadius: 18,
     backgroundColor: Colors.white, borderWidth: 1.5, borderColor: Colors.gray[200],
   },
-  tabChipText: { fontSize: 12, fontWeight: "600", color: Colors.gray[600] },
+  tabChipText: { fontSize: 11, fontWeight: "600", color: Colors.gray[600] },
   tabChipTextActive: { color: Colors.white },
 
   searchWrap: {

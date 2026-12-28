@@ -1,7 +1,7 @@
 import { useState, useCallback, useMemo } from "react"
 import {
   View, Text, StyleSheet, ScrollView, RefreshControl, TouchableOpacity,
-  TextInput, ActivityIndicator, FlatList, Dimensions, StatusBar,
+  TextInput, ActivityIndicator, FlatList, Dimensions, StatusBar, Modal,
 } from "react-native"
 import { LinearGradient } from "expo-linear-gradient"
 import { useInfiniteQuery } from "@tanstack/react-query"
@@ -10,6 +10,19 @@ import { Colors } from "@/constants/Colors"
 
 const { width } = Dimensions.get("window")
 const fmt = (n: number) => `₹${n.toLocaleString("hi-IN")}`
+const CELL_SIZE = (width - 32 - 12) / 7
+const MONTHS_HI = ["जनवरी","फ़रवरी","मार्च","अप्रैल","मई","जून","जुलाई","अगस्त","सितंबर","अक्टूबर","नवंबर","दिसंबर"]
+const WEEKDAYS_HI = ["रवि","सोम","मंगल","बुध","गुरु","शुक्र","शनि"]
+const WEEKDAYS_LONG = ["रविवार","सोमवार","मंगलवार","बुधवार","गुरुवार","शुक्रवार","शनिवार"]
+const pad = (n: number) => String(n).padStart(2, "0")
+const ymd = (y: number, m: number, d: number) => `${y}-${pad(m + 1)}-${pad(d)}`
+
+const todayIST = () => {
+  const d = new Date()
+  const off = d.getTimezoneOffset()
+  const ist = new Date(d.getTime() + (330 + off) * 60000)
+  return `${ist.getFullYear()}-${pad(ist.getMonth() + 1)}-${pad(ist.getDate())}`
+}
 
 const STATUS: Record<string, { label: string; bg: string; color: string }> = {
   PAID: { label: "सफल", bg: "#DEF7EC", color: "#059669" },
@@ -198,9 +211,179 @@ function VastuCard({ item }: { item: any }) {
   )
 }
 
+// ── Shringar Calendar View (history only) ──
+function ShringarCalendarView({ bookings, refreshing, onRefresh }: { bookings: any[]; refreshing: boolean; onRefresh: () => void }) {
+  const today = todayIST()
+  const [monthIdx, setMonthIdx] = useState(0)
+  const [selectedDate, setSelectedDate] = useState("")
+
+  const byDate = useMemo(() => {
+    const m = new Map<string, any[]>()
+    for (const b of bookings) {
+      if (!b.date) continue
+      const list = m.get(b.date) || []
+      list.push(b)
+      m.set(b.date, list)
+    }
+    return m
+  }, [bookings])
+
+  const months = useMemo(() => {
+    const [y, m] = today.split("-").map(Number)
+    return Array.from({ length: 13 }, (_, i) => {
+      const d = new Date(Date.UTC(y, m - 1 + i, 1))
+      return { y: d.getUTCFullYear(), m: d.getUTCMonth() }
+    })
+  }, [today])
+
+  const cur = months[monthIdx] || months[0]
+  const firstWd = new Date(Date.UTC(cur.y, cur.m, 1)).getUTCDay()
+  const daysInMonth = new Date(Date.UTC(cur.y, cur.m + 1, 0)).getUTCDate()
+  const blanks = Array.from({ length: firstWd }, () => null)
+  const days = Array.from({ length: daysInMonth }, (_, i) => i + 1)
+
+  const dateBookings = useMemo(() => byDate.get(selectedDate) || [], [byDate, selectedDate])
+
+  return (
+    <View style={{ flex: 1 }}>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingBottom: 20 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} />}
+      >
+        {/* Month Navigation */}
+        <View style={cal.monthHeader}>
+          <TouchableOpacity onPress={() => setMonthIdx(i => Math.max(0, i - 1))} disabled={monthIdx === 0}>
+            <Text style={[cal.monthArrowText, monthIdx === 0 && { opacity: 0.3 }]}>◀</Text>
+          </TouchableOpacity>
+          <Text style={cal.monthTitle}>{MONTHS_HI[cur.m]} {cur.y}</Text>
+          <TouchableOpacity onPress={() => setMonthIdx(i => Math.min(months.length - 1, i + 1))} disabled={monthIdx === months.length - 1}>
+            <Text style={[cal.monthArrowText, monthIdx === months.length - 1 && { opacity: 0.3 }]}>▶</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Month Tabs */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 8, gap: 6 }}>
+          {months.map((mo, i) => (
+            <TouchableOpacity key={`${mo.y}-${mo.m}`} style={[cal.monthTab, i === monthIdx && cal.monthTabActive]} onPress={() => setMonthIdx(i)}>
+              <Text style={[cal.monthTabText, i === monthIdx && cal.monthTabTextActive]}>{MONTHS_HI[mo.m].slice(0, 3)}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+
+        {/* Weekday Headers */}
+        <View style={cal.weekRow}>
+          {WEEKDAYS_HI.map(w => <Text key={w} style={cal.weekCell}>{w}</Text>)}
+        </View>
+
+        {/* Date Grid */}
+        <View style={cal.dateGrid}>
+          {blanks.map((_, i) => <View key={`b${i}`} style={cal.dateCell} />)}
+          {days.map(d => {
+            const date = ymd(cur.y, cur.m, d)
+            const list = byDate.get(date) || []
+            const past = date < today
+            const hasBookings = list.length > 0
+            const hasPaid = list.some((b: any) => b.paymentStatus === "PAID")
+            const isBlocked = list.length > 0 && list.every((b: any) => b.status === "blocked")
+
+            let cellBg = "#fff"
+            let cellBorder = Colors.gray[200]
+            let textColor = Colors.gray[700]
+            if (past && !hasBookings) { cellBg = "transparent"; cellBorder = "transparent"; textColor = Colors.gray[300] }
+            else if (isBlocked) { cellBg = "#F3F4F6"; cellBorder = "#D1D5DB"; textColor = "#6B7280" }
+            else if (hasBookings && hasPaid) { cellBg = "#DEF7EC"; cellBorder = "#86EFAC"; textColor = "#166534" }
+            else if (hasBookings) { cellBg = "#FEF3C7"; cellBorder = "#FCD34D"; textColor = "#92400E" }
+
+            return (
+              <TouchableOpacity
+                key={date}
+                style={[cal.dateCell, { backgroundColor: cellBg, borderWidth: 1.5, borderColor: cellBorder }]}
+                onPress={() => hasBookings && setSelectedDate(date)}
+                activeOpacity={hasBookings ? 0.7 : 1}
+              >
+                <Text style={[cal.dateCellText, { color: textColor }]}>{d}</Text>
+                {hasBookings && (
+                  <Text style={cal.dateCellSub}>
+                    {isBlocked ? "बंद" : list.length === 1 ? list[0].name?.slice(0, 4) : `${list.length}`}
+                  </Text>
+                )}
+              </TouchableOpacity>
+            )
+          })}
+        </View>
+
+        {/* Legend */}
+        <View style={cal.legend}>
+          <View style={cal.legendItem}><View style={[cal.legendBox, { backgroundColor: "#DEF7EC", borderColor: "#86EFAC" }]} /><Text style={cal.legendText}>सफल</Text></View>
+          <View style={cal.legendItem}><View style={[cal.legendBox, { backgroundColor: "#FEF3C7", borderColor: "#FCD34D" }]} /><Text style={cal.legendText}>प्रतीक्षा</Text></View>
+          <View style={cal.legendItem}><View style={[cal.legendBox, { backgroundColor: "#F3F4F6", borderColor: "#D1D5DB" }]} /><Text style={cal.legendText}>बंद</Text></View>
+        </View>
+      </ScrollView>
+
+      {/* Date Detail Modal */}
+      <Modal visible={!!selectedDate} animationType="slide" transparent onRequestClose={() => setSelectedDate("")}>
+        <View style={cal.modalOverlay}>
+          <View style={cal.modalContent}>
+            <View style={cal.modalHeader}>
+              <Text style={cal.modalTitle}>
+                {selectedDate ? (() => {
+                  const [y, m, d] = selectedDate.split("-").map(Number)
+                  const wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay()
+                  return `${d} ${MONTHS_HI[m - 1]} ${y} (${WEEKDAYS_LONG[wd]})`
+                })() : ""}
+              </Text>
+              <TouchableOpacity onPress={() => setSelectedDate("")}>
+                <Text style={{ fontSize: 18, color: Colors.gray[500] }}>✕</Text>
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={{ maxHeight: 400 }}>
+              {(["pratah", "madhyantar"] as const).map(slotKey => {
+                const booking = dateBookings.find((b: any) => b.slot === slotKey)
+                const si = STATUS[booking?.status || ""] || null
+                const ps = booking?.paymentStatus ? STATUS[booking.paymentStatus] : null
+                return (
+                  <View key={slotKey} style={[cal.slotDetail, booking
+                    ? booking.status === "blocked"
+                      ? { borderColor: "#D1D5DB", backgroundColor: "#F9FAFB" }
+                      : booking.paymentStatus === "PAID"
+                        ? { borderColor: "#86EFAC", backgroundColor: "#F0FDF4" }
+                        : { borderColor: "#FDBA74", backgroundColor: "#FFF7ED" }
+                    : { borderColor: "#D1D5DB", backgroundColor: "#FAFAFA" }
+                  ]}>
+                    <Text style={cal.slotLabel}>{SLOT_LABEL[slotKey]}</Text>
+                    {booking ? (
+                      <View>
+                        <Text style={{ fontSize: 15, fontWeight: "700", color: Colors.black }}>{booking.status === "blocked" ? "बंद" : booking.name}</Text>
+                        {booking.phone && <Text style={{ fontSize: 12, color: Colors.gray[500], marginTop: 2 }}>{booking.phone}</Text>}
+                        <View style={{ flexDirection: "row", gap: 6, marginTop: 6, flexWrap: "wrap" }}>
+                          {si && <View style={[st.badge, { backgroundColor: si.bg }]}><Text style={[st.badgeText, { color: si.color }]}>{si.label}</Text></View>}
+                          {ps && <View style={[st.badge, { backgroundColor: ps.bg }]}><Text style={[st.badgeText, { color: ps.color }]}>{ps.label}</Text></View>}
+                          {booking.amount != null && <Text style={{ fontSize: 12, fontWeight: "700", color: "#059669" }}>{fmt(booking.amount)}</Text>}
+                        </View>
+                        {booking.paymentMethod && <Text style={{ fontSize: 11, color: Colors.gray[400], marginTop: 4 }}>भुगतान: {PAY_LABEL[booking.paymentMethod] || booking.paymentMethod}</Text>}
+                      </View>
+                    ) : (
+                      <Text style={{ fontSize: 13, color: Colors.gray[400], textAlign: "center", paddingVertical: 8 }}>खाली</Text>
+                    )}
+                  </View>
+                )
+              })}
+            </ScrollView>
+            <TouchableOpacity style={cal.modalCloseBtn} onPress={() => setSelectedDate("")}>
+              <Text style={{ fontSize: 14, fontWeight: "700", color: Colors.white }}>बंद करें</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+    </View>
+  )
+}
+
 // ── Main Screen ──
 export default function BookingsScreen() {
   const [tab, setTab] = useState<TabKey>("seva")
+  const [shringarView, setShringarView] = useState<"list" | "calendar">("calendar")
   const [search, setSearch] = useState("")
   const [debouncedSearch, setDebouncedSearch] = useState("")
   const searchTimerRef = useState<ReturnType<typeof setTimeout> | null>(null)
@@ -292,8 +475,26 @@ export default function BookingsScreen() {
         )}
       </View>
 
+      {/* Shringar View Toggle */}
+      {tab === "shringar" && (
+        <View style={cal.toggleRow}>
+          <TouchableOpacity style={[cal.toggleBtn, shringarView === "calendar" && cal.toggleActive]} onPress={() => setShringarView("calendar")}>
+            <Text style={[cal.toggleText, shringarView === "calendar" && cal.toggleTextActive]}>📅 कैलेंडर</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={[cal.toggleBtn, shringarView === "list" && cal.toggleActive]} onPress={() => setShringarView("list")}>
+            <Text style={[cal.toggleText, shringarView === "list" && cal.toggleTextActive]}>📋 सूची</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
       {/* Results */}
-      {isLoading ? (
+      {tab === "shringar" && shringarView === "calendar" ? (
+        isLoading ? (
+          <View style={st.centerBox}><ActivityIndicator size="large" color={Colors.primary} /></View>
+        ) : (
+          <ShringarCalendarView bookings={allItems} refreshing={refreshing} onRefresh={onRefresh} />
+        )
+      ) : isLoading ? (
         <View style={st.centerBox}><ActivityIndicator size="large" color={Colors.primary} /></View>
       ) : allItems.length === 0 ? (
         <View style={st.centerBox}>
@@ -376,4 +577,43 @@ const st = StyleSheet.create({
 
   badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
   badgeText: { fontSize: 10, fontWeight: "700" },
+})
+
+const cal = StyleSheet.create({
+  toggleRow: { flexDirection: "row", marginHorizontal: 16, marginBottom: 8, borderRadius: 10, borderWidth: 1, borderColor: "#C4B5FD", overflow: "hidden" },
+  toggleBtn: { flex: 1, paddingVertical: 8, alignItems: "center", backgroundColor: Colors.white },
+  toggleActive: { backgroundColor: "#8B5CF6" },
+  toggleText: { fontSize: 13, fontWeight: "600", color: Colors.gray[600] },
+  toggleTextActive: { color: Colors.white },
+
+  monthHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginHorizontal: 16, marginTop: 4, backgroundColor: "#8B5CF6", borderRadius: 12, paddingVertical: 10, paddingHorizontal: 16 },
+  monthArrowText: { fontSize: 16, color: Colors.white, padding: 4 },
+  monthTitle: { fontSize: 18, fontWeight: "800", color: Colors.white },
+
+  monthTab: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 14, backgroundColor: Colors.white, borderWidth: 1, borderColor: "#C4B5FD" },
+  monthTabActive: { backgroundColor: "#8B5CF6", borderColor: "#8B5CF6" },
+  monthTabText: { fontSize: 11, fontWeight: "600", color: "#8B5CF6" },
+  monthTabTextActive: { color: Colors.white },
+
+  weekRow: { flexDirection: "row", paddingHorizontal: 16, marginTop: 4 },
+  weekCell: { width: CELL_SIZE, textAlign: "center", fontSize: 11, fontWeight: "700", color: "#8B5CF6", paddingVertical: 4 },
+
+  dateGrid: { flexDirection: "row", flexWrap: "wrap", paddingHorizontal: 16 },
+  dateCell: { width: CELL_SIZE, height: CELL_SIZE + 4, alignItems: "center", justifyContent: "center", borderRadius: 8, marginVertical: 1 },
+  dateCellText: { fontSize: 13, fontWeight: "600" },
+  dateCellSub: { fontSize: 7, color: Colors.gray[600], marginTop: 1 },
+
+  legend: { flexDirection: "row", justifyContent: "center", gap: 12, marginTop: 12, paddingHorizontal: 16 },
+  legendItem: { flexDirection: "row", alignItems: "center", gap: 4 },
+  legendBox: { width: 14, height: 14, borderRadius: 3, borderWidth: 1.5 },
+  legendText: { fontSize: 10, color: Colors.gray[600] },
+
+  modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" },
+  modalContent: { backgroundColor: Colors.white, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, maxHeight: "70%" },
+  modalHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 16 },
+  modalTitle: { fontSize: 16, fontWeight: "800", color: "#8B5CF6", flex: 1 },
+  modalCloseBtn: { marginTop: 16, paddingVertical: 12, borderRadius: 10, backgroundColor: "#8B5CF6", alignItems: "center" },
+
+  slotDetail: { borderWidth: 1.5, borderRadius: 12, padding: 14, marginBottom: 10 },
+  slotLabel: { fontSize: 11, fontWeight: "700", color: Colors.gray[500], textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 },
 })

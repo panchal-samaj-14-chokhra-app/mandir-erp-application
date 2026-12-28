@@ -48,7 +48,7 @@ api.interceptors.response.use(
         const refreshToken = await SecureStore.getItemAsync("refreshToken")
         if (!refreshToken) throw new Error("No refresh token")
 
-        const { data } = await axios.post(`${API_BASE_URL}/auth/refresh`, { refreshToken })
+        const { data } = await axios.post(`${API_BASE_URL}/api/auth/refresh`, { refreshToken })
         await SecureStore.setItemAsync("accessToken", data.accessToken)
         await SecureStore.setItemAsync("refreshToken", data.refreshToken)
 

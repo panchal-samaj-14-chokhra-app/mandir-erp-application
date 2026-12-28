@@ -47,7 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         // Verify token is still valid
         try {
-          const { data } = await axios.get(`${API_BASE_URL}/auth/me`, {
+          const { data } = await axios.get(`${API_BASE_URL}/api/auth/me`, {
             headers: { Authorization: `Bearer ${token}` },
           })
           if (data.valid) {
@@ -61,7 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const refreshToken = await SecureStore.getItemAsync("refreshToken")
           if (refreshToken) {
             try {
-              const { data } = await axios.post(`${API_BASE_URL}/auth/refresh`, { refreshToken })
+              const { data } = await axios.post(`${API_BASE_URL}/api/auth/refresh`, { refreshToken })
               await SecureStore.setItemAsync("accessToken", data.accessToken)
               await SecureStore.setItemAsync("refreshToken", data.refreshToken)
             } catch {
@@ -86,7 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [loadSession])
 
   const login = useCallback(async (email: string, password: string) => {
-    const { data } = await axios.post(`${API_BASE_URL}/auth/login`, { email, password })
+    const { data } = await axios.post(`${API_BASE_URL}/api/auth/login`, { email, password })
     const userData: User = {
       userId: data.userId,
       role: data.role,
@@ -104,7 +104,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const refreshToken = await SecureStore.getItemAsync("refreshToken")
       if (refreshToken) {
         const token = await SecureStore.getItemAsync("accessToken")
-        await axios.post(`${API_BASE_URL}/auth/logout`, { refreshToken }, {
+        await axios.post(`${API_BASE_URL}/api/auth/logout`, { refreshToken }, {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         }).catch(() => {})
       }

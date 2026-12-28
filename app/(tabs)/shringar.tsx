@@ -562,7 +562,7 @@ function BookingWizard({ onClose, onSuccess }: { onClose: () => void; onSuccess:
 
   const createBooking = useMutation({
     mutationFn: async (payload: any) => {
-      const res = await api.post("/shringar/counter/book", payload)
+      const res = await api.post("/shringar/counter/bookings", payload)
       return res.data
     },
     onSuccess: () => {

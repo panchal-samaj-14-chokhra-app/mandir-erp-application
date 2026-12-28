@@ -9,6 +9,7 @@ import { useMutation } from "@tanstack/react-query"
 import api from "@/lib/api"
 import { Colors } from "@/constants/Colors"
 import Toast from "react-native-toast-message"
+import { router } from "expo-router"
 
 const { width } = Dimensions.get("window")
 const fmt = (n: number) => `₹${n.toLocaleString("hi-IN")}`
@@ -125,9 +126,11 @@ export default function CashDaanScreen() {
     return (
       <KeyboardAvoidingView style={s.root} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <LinearGradient colors={[Colors.gradient.start, Colors.gradient.end]} style={s.header} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
-          <Text style={{ fontSize: 22 }}>🕉️</Text>
+          <TouchableOpacity onPress={() => router.back()} activeOpacity={0.7}>
+            <Text style={{ fontSize: 14, color: Colors.white, fontWeight: "700" }}>← वापस</Text>
+          </TouchableOpacity>
           <Text style={s.headerTitle}>नकद दान</Text>
-          <View style={{ width: 22 }} />
+          <View style={{ width: 50 }} />
         </LinearGradient>
 
         <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled">
@@ -166,9 +169,11 @@ export default function CashDaanScreen() {
     return (
       <KeyboardAvoidingView style={s.root} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <LinearGradient colors={[Colors.gradient.start, Colors.gradient.end]} style={s.header} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
-          <Text style={{ fontSize: 22 }}>🕉️</Text>
+          <TouchableOpacity onPress={() => router.back()} activeOpacity={0.7}>
+            <Text style={{ fontSize: 14, color: Colors.white, fontWeight: "700" }}>← वापस</Text>
+          </TouchableOpacity>
           <Text style={s.headerTitle}>नकद दान</Text>
-          <View style={{ width: 22 }} />
+          <View style={{ width: 50 }} />
         </LinearGradient>
 
         <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled">
@@ -224,9 +229,11 @@ export default function CashDaanScreen() {
     return (
       <View style={s.root}>
         <LinearGradient colors={[Colors.gradient.start, Colors.gradient.end]} style={s.header} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
-          <Text style={{ fontSize: 22 }}>🕉️</Text>
+          <TouchableOpacity onPress={() => router.back()} activeOpacity={0.7}>
+            <Text style={{ fontSize: 14, color: Colors.white, fontWeight: "700" }}>← वापस</Text>
+          </TouchableOpacity>
           <Text style={s.headerTitle}>नकद दान</Text>
-          <View style={{ width: 22 }} />
+          <View style={{ width: 50 }} />
         </LinearGradient>
 
         <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ padding: 16 }}>
@@ -282,9 +289,11 @@ export default function CashDaanScreen() {
     return (
       <View style={s.root}>
         <LinearGradient colors={[Colors.gradient.start, Colors.gradient.end]} style={s.header} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
-          <Text style={{ fontSize: 22 }}>🕉️</Text>
+          <TouchableOpacity onPress={() => router.back()} activeOpacity={0.7}>
+            <Text style={{ fontSize: 14, color: Colors.white, fontWeight: "700" }}>← वापस</Text>
+          </TouchableOpacity>
           <Text style={s.headerTitle}>नकद दान</Text>
-          <View style={{ width: 22 }} />
+          <View style={{ width: 50 }} />
         </LinearGradient>
 
         <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ padding: 16 }}>
@@ -393,9 +402,11 @@ export default function CashDaanScreen() {
     return (
       <KeyboardAvoidingView style={s.root} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <LinearGradient colors={[Colors.gradient.start, Colors.gradient.end]} style={s.header} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
-          <Text style={{ fontSize: 22 }}>🕉️</Text>
+          <TouchableOpacity onPress={() => router.back()} activeOpacity={0.7}>
+            <Text style={{ fontSize: 14, color: Colors.white, fontWeight: "700" }}>← वापस</Text>
+          </TouchableOpacity>
           <Text style={s.headerTitle}>नकद दान</Text>
-          <View style={{ width: 22 }} />
+          <View style={{ width: 50 }} />
         </LinearGradient>
 
         <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled">
@@ -445,9 +456,11 @@ export default function CashDaanScreen() {
     return (
       <View style={s.root}>
         <LinearGradient colors={[Colors.gradient.start, Colors.gradient.end]} style={s.header} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
-          <Text style={{ fontSize: 22 }}>🕉️</Text>
+          <TouchableOpacity onPress={() => router.back()} activeOpacity={0.7}>
+            <Text style={{ fontSize: 14, color: Colors.white, fontWeight: "700" }}>← वापस</Text>
+          </TouchableOpacity>
           <Text style={s.headerTitle}>नकद दान</Text>
-          <View style={{ width: 22 }} />
+          <View style={{ width: 50 }} />
         </LinearGradient>
 
         <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ padding: 16 }}>

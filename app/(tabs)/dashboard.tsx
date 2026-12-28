@@ -118,8 +118,8 @@ export default function DashboardScreen() {
             {user?.role === "SUPER_ADMIN" ? "सुपर एडमिन" : "मंदिर एडमिन"}
           </Text>
         </View>
-        <TouchableOpacity style={{ backgroundColor: "rgba(255,255,255,0.2)", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 }} onPress={() => setMode("erp")}>
-          <Text style={{ fontSize: 11, fontWeight: "700", color: "#fff" }}>मंदिर ERP →</Text>
+        <TouchableOpacity style={{ backgroundColor: "rgba(255,255,255,0.3)", paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: "rgba(255,255,255,0.5)" }} onPress={() => setMode("erp")}>
+          <Text style={{ fontSize: 12, fontWeight: "700", color: "#fff" }}>मंदिर ERP →</Text>
         </TouchableOpacity>
       </LinearGradient>
 

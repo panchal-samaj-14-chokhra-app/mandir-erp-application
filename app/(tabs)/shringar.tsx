@@ -3,6 +3,7 @@ import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput,
   ActivityIndicator, Dimensions, FlatList, RefreshControl, Modal, StatusBar,
 } from "react-native"
+import { router } from "expo-router"
 import { LinearGradient } from "expo-linear-gradient"
 import { useQuery } from "@tanstack/react-query"
 import api from "@/lib/api"
@@ -138,9 +139,11 @@ export default function ShringarScreen() {
 
   const Header = () => (
     <LinearGradient colors={[Colors.gradient.start, Colors.gradient.end]} style={st.header} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
-      <Text style={{ fontSize: 22 }}>✨</Text>
+      <TouchableOpacity onPress={() => router.back()} activeOpacity={0.7}>
+        <Text style={{ fontSize: 14, color: Colors.white, fontWeight: "700" }}>← वापस</Text>
+      </TouchableOpacity>
       <Text style={st.headerTitle}>श्रृंगार बुकिंग</Text>
-      <View style={{ width: 22 }} />
+      <View style={{ width: 50 }} />
     </LinearGradient>
   )
 

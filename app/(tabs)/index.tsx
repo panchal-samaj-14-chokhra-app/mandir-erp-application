@@ -567,8 +567,8 @@ const s = StyleSheet.create({
     paddingHorizontal: 16, paddingTop: (StatusBar.currentHeight || 44) + 6, paddingBottom: 14,
   },
   headerTitle: { fontSize: 17, fontWeight: "800", color: Colors.white, flex: 1 },
-  switchPill: { backgroundColor: "rgba(255,255,255,0.2)", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
-  switchPillText: { fontSize: 11, fontWeight: "700", color: Colors.white },
+  switchPill: { backgroundColor: "rgba(255,255,255,0.3)", paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: "rgba(255,255,255,0.5)" },
+  switchPillText: { fontSize: 12, fontWeight: "700", color: Colors.white },
 
   // ── Section Header ──
   sectionHeader: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingTop: 16, gap: 10 },

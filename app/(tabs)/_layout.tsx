@@ -1,8 +1,20 @@
 import { Tabs, Redirect } from "expo-router"
-import { SymbolView } from "expo-symbols"
 import { useAuth } from "@/lib/auth"
-import { ActivityIndicator, View, Platform } from "react-native"
+import { ActivityIndicator, View, Platform, Text } from "react-native"
 import { Colors } from "@/constants/Colors"
+
+function TabIcon({ icon, color, badge }: { icon: string; color: string; badge?: number }) {
+  return (
+    <View style={{ alignItems: "center", justifyContent: "center" }}>
+      <Text style={{ fontSize: 22, color }}>{icon}</Text>
+      {badge ? (
+        <View style={{ position: "absolute", top: -4, right: -10, backgroundColor: Colors.primary, borderRadius: 8, minWidth: 16, height: 16, alignItems: "center", justifyContent: "center", paddingHorizontal: 3 }}>
+          <Text style={{ fontSize: 9, fontWeight: "800", color: "#fff" }}>{badge}</Text>
+        </View>
+      ) : null}
+    </View>
+  )
+}
 
 export default function TabLayout() {
   const { isLoggedIn, isLoading } = useAuth()
@@ -44,55 +56,47 @@ export default function TabLayout() {
         name="index"
         options={{
           title: "सेवा काउंटर",
-          tabBarIcon: ({ color }) => (
-            <SymbolView name={{ ios: "cart.fill", android: "shopping_cart", web: "shopping_cart" }} tintColor={color} size={24} />
-          ),
+          tabBarIcon: ({ color }) => <TabIcon icon="🛒" color={color} />,
         }}
       />
       <Tabs.Screen
         name="dashboard"
         options={{
           title: "डैशबोर्ड",
-          tabBarIcon: ({ color }) => (
-            <SymbolView name={{ ios: "chart.bar.fill", android: "dashboard", web: "dashboard" }} tintColor={color} size={24} />
-          ),
+          tabBarIcon: ({ color }) => <TabIcon icon="📊" color={color} />,
         }}
       />
       <Tabs.Screen
         name="shringar"
         options={{
           title: "श्रृंगार",
-          tabBarIcon: ({ color }) => (
-            <SymbolView name={{ ios: "sparkles", android: "star", web: "star" }} tintColor={color} size={24} />
-          ),
+          tabBarIcon: ({ color }) => <TabIcon icon="✨" color={color} />,
         }}
       />
       <Tabs.Screen
         name="cash-daan"
         options={{
           title: "नकद दान",
-          tabBarIcon: ({ color }) => (
-            <SymbolView name={{ ios: "indianrupeesign.circle.fill", android: "currency_rupee", web: "currency_rupee" }} tintColor={color} size={24} />
-          ),
+          tabBarIcon: ({ color }) => <TabIcon icon="💰" color={color} />,
         }}
       />
       <Tabs.Screen
         name="bookings"
         options={{
           title: "बुकिंग",
-          tabBarIcon: ({ color }) => (
-            <SymbolView name={{ ios: "calendar.badge.clock", android: "event", web: "event" }} tintColor={color} size={24} />
-          ),
+          tabBarIcon: ({ color }) => <TabIcon icon="📋" color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="more"
+        options={{
+          title: "और मॉड्यूल",
+          tabBarIcon: ({ color }) => <TabIcon icon="⚙️" color={color} />,
         }}
       />
       <Tabs.Screen
         name="settings"
-        options={{
-          title: "सेटिंग",
-          tabBarIcon: ({ color }) => (
-            <SymbolView name={{ ios: "gearshape.fill", android: "settings", web: "settings" }} tintColor={color} size={24} />
-          ),
-        }}
+        options={{ href: null }}
       />
     </Tabs>
   )
